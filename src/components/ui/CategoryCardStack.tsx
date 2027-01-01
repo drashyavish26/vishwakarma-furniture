@@ -42,6 +42,7 @@ export function CategoryCardStack({ categories }: CategoryCardStackProps) {
   const deckRef = useRef<HTMLDivElement | null>(null)
   const cardRefs = useRef<(HTMLElement | null)[]>([])
   const wheelSettleTimerRef = useRef<number | null>(null)
+  const scheduleTickRef = useRef<(() => void) | null>(null)
 
   const animRef = useRef({
     targetProgress: 0,
@@ -74,6 +75,7 @@ export function CategoryCardStack({ categories }: CategoryCardStackProps) {
       if (delta > total / 2) delta -= total
       if (delta < -total / 2) delta += total
       s.targetProgress = Math.round(s.targetProgress) + delta
+      scheduleTickRef.current?.()
     },
     [total]
   )
@@ -81,11 +83,13 @@ export function CategoryCardStack({ categories }: CategoryCardStackProps) {
   const goNext = useCallback(() => {
     if (total <= 1) return
     animRef.current.targetProgress = Math.round(animRef.current.targetProgress) + 1
+    scheduleTickRef.current?.()
   }, [total])
 
   const goPrev = useCallback(() => {
     if (total <= 1) return
     animRef.current.targetProgress = Math.round(animRef.current.targetProgress) - 1
+    scheduleTickRef.current?.()
   }, [total])
 
   // Auto-cycle gently every 9s (0.5x slower transition pace), paused whenever mouse hovers or user drags
@@ -95,14 +99,16 @@ export function CategoryCardStack({ categories }: CategoryCardStackProps) {
     return () => window.clearInterval(timer)
   }, [viewMode, isHovered, isGrabbing, prefersReducedMotion, total, goNext])
 
-  // Continuous floating-point rAF physics & GPU card transforms
+  // On-demand floating-point rAF physics & GPU card transforms (stops at 0fps when idle)
   useEffect(() => {
     if (viewMode !== 'deck' || total === 0) return
 
     let frameId = 0
     const applyCardTransforms = (progress: number) => {
-      const isDesktop = window.innerWidth >= 768
-      const isTablet = window.innerWidth >= 640
+      const vw = window.innerWidth
+      const isLargeDesktop = vw >= 1024
+      const isDesktop = vw >= 768
+      const isTablet = vw >= 640
       const stepX = isDesktop ? -72 : isTablet ? -58 : -36
       const stepY = isTablet ? -14 : -10
       const rearDepth = Math.min(3.2, Math.max(1, total - 1))
@@ -121,7 +127,9 @@ export function CategoryCardStack({ categories }: CategoryCardStackProps) {
         let opacity = 1
         let brightness = 1
         let zIndex = 30
-        let shadow = '0 24px 60px rgba(0, 0, 0, 0.65), 0 0 40px rgba(197, 155, 95, 0.35)'
+        let shadow = isLargeDesktop
+          ? '0 24px 60px rgba(0, 0, 0, 0.65), 0 0 40px rgba(197, 155, 95, 0.35)'
+          : '0 14px 32px rgba(0, 0, 0, 0.55)'
 
         if (rawDiff >= total - 1 && total > 1) {
           // Top card continuously peeling outward/downward and sweeping behind the stack
@@ -138,9 +146,13 @@ export function CategoryCardStack({ categories }: CategoryCardStackProps) {
           zIndex = exitT < 0.42 ? 32 : 4
 
           if (exitT < 0.42) {
-            shadow = '0 24px 60px rgba(0, 0, 0, 0.65), 0 0 40px rgba(197, 155, 95, 0.32)'
+            shadow = isLargeDesktop
+              ? '0 24px 60px rgba(0, 0, 0, 0.65), 0 0 40px rgba(197, 155, 95, 0.32)'
+              : '0 14px 32px rgba(0, 0, 0, 0.55)'
           } else {
-            shadow = `${-8 * rearDepth}px ${14 + rearDepth * 6}px ${28 + rearDepth * 8}px rgba(0, 0, 0, 0.28)`
+            shadow = isLargeDesktop
+              ? `${-8 * rearDepth}px ${14 + rearDepth * 6}px ${28 + rearDepth * 8}px rgba(0, 0, 0, 0.28)`
+              : 'none'
           }
         } else if (rawDiff <= rearDepth) {
           // Card smoothly advancing along the diagonal receding depth stack
@@ -154,10 +166,14 @@ export function CategoryCardStack({ categories }: CategoryCardStackProps) {
 
           if (d < 0.25) {
             const haloAlpha = (0.35 * (1 - d / 0.25)).toFixed(2)
-            shadow = `0 24px 60px rgba(0, 0, 0, 0.65), 0 0 40px rgba(197, 155, 95, ${haloAlpha})`
+            shadow = isLargeDesktop
+              ? `0 24px 60px rgba(0, 0, 0, 0.65), 0 0 40px rgba(197, 155, 95, ${haloAlpha})`
+              : '0 14px 32px rgba(0, 0, 0, 0.55)'
           } else {
             const sAlpha = Math.max(0.18, 0.48 - d * 0.08).toFixed(2)
-            shadow = `${(-8 * d).toFixed(1)}px ${(14 + d * 6).toFixed(1)}px ${(28 + d * 8).toFixed(1)}px rgba(0, 0, 0, ${sAlpha})`
+            shadow = isLargeDesktop
+              ? `${(-8 * d).toFixed(1)}px ${(14 + d * 6).toFixed(1)}px ${(28 + d * 8).toFixed(1)}px rgba(0, 0, 0, ${sAlpha})`
+              : 'none'
           }
         } else {
           // Tail cards hidden neatly behind the rear slot
@@ -172,7 +188,7 @@ export function CategoryCardStack({ categories }: CategoryCardStackProps) {
 
         el.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${scale.toFixed(4)}) rotate(${rotZ.toFixed(2)}deg)`
         el.style.opacity = opacity.toFixed(3)
-        el.style.filter = `brightness(${brightness.toFixed(3)})`
+        el.style.filter = isLargeDesktop ? `brightness(${brightness.toFixed(3)})` : ''
         el.style.zIndex = String(zIndex)
         el.style.boxShadow = shadow
         el.style.pointerEvents = opacity > 0.08 ? 'auto' : 'none'
@@ -180,19 +196,24 @@ export function CategoryCardStack({ categories }: CategoryCardStackProps) {
     }
 
     const tick = () => {
+      frameId = 0
       const s = animRef.current
-      if (prefersReducedMotion) {
+      const diff = s.targetProgress - s.currentProgress
+
+      if (prefersReducedMotion || Math.abs(diff) < 0.0005) {
         s.currentProgress = s.targetProgress
-      } else {
-        const easingFactor = s.isDragging ? 0.16 : 0.032
-        const diff = s.targetProgress - s.currentProgress
-        if (Math.abs(diff) < 0.0005) {
-          s.currentProgress = s.targetProgress
-        } else {
-          s.currentProgress += diff * easingFactor
+        applyCardTransforms(s.currentProgress)
+
+        const nearestIdx = ((Math.round(s.currentProgress) % total) + total) % total
+        if (nearestIdx !== s.lastReportedIndex) {
+          s.lastReportedIndex = nearestIdx
+          setActiveIndex(nearestIdx)
         }
+        return
       }
 
+      const easingFactor = s.isDragging ? 0.16 : 0.032
+      s.currentProgress += diff * easingFactor
       applyCardTransforms(s.currentProgress)
 
       const nearestIdx = ((Math.round(s.currentProgress) % total) + total) % total
@@ -204,8 +225,27 @@ export function CategoryCardStack({ categories }: CategoryCardStackProps) {
       frameId = window.requestAnimationFrame(tick)
     }
 
-    frameId = window.requestAnimationFrame(tick)
-    return () => window.cancelAnimationFrame(frameId)
+    const scheduleTick = () => {
+      if (frameId === 0) {
+        frameId = window.requestAnimationFrame(tick)
+      }
+    }
+
+    scheduleTickRef.current = scheduleTick
+    applyCardTransforms(animRef.current.currentProgress)
+
+    const onResize = () => {
+      applyCardTransforms(animRef.current.currentProgress)
+    }
+    window.addEventListener('resize', onResize, { passive: true })
+
+    return () => {
+      scheduleTickRef.current = null
+      window.removeEventListener('resize', onResize)
+      if (frameId !== 0) {
+        window.cancelAnimationFrame(frameId)
+      }
+    }
   }, [viewMode, total, prefersReducedMotion])
 
   // Continuous scroll-wheel progress over the deck
@@ -224,12 +264,14 @@ export function CategoryCardStack({ categories }: CategoryCardStackProps) {
       // Continuous floating-point scroll progress (0.5x slower silky glide)
       const clampedStep = Math.max(-65, Math.min(65, primaryDelta)) * 0.0014
       s.targetProgress += clampedStep
+      scheduleTickRef.current?.()
 
       if (wheelSettleTimerRef.current !== null) {
         window.clearTimeout(wheelSettleTimerRef.current)
       }
       wheelSettleTimerRef.current = window.setTimeout(() => {
         s.targetProgress = Math.round(s.targetProgress)
+        scheduleTickRef.current?.()
       }, 420)
     }
 
@@ -272,6 +314,7 @@ export function CategoryCardStack({ categories }: CategoryCardStackProps) {
     if (s.hasDragged) {
       // Swiping left advances forward; swiping right goes back
       s.targetProgress = s.dragBaseProgress - dx / 180
+      scheduleTickRef.current?.()
     }
   }
 
@@ -289,6 +332,7 @@ export function CategoryCardStack({ categories }: CategoryCardStackProps) {
       } else {
         s.targetProgress = Math.round(s.targetProgress)
       }
+      scheduleTickRef.current?.()
       try {
         if (e.currentTarget.hasPointerCapture(e.pointerId)) {
           e.currentTarget.releasePointerCapture(e.pointerId)
@@ -363,6 +407,8 @@ export function CategoryCardStack({ categories }: CategoryCardStackProps) {
                   <img
                     src={cat.image_url}
                     alt={cat.name}
+                    loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
                   />
                 ) : (
@@ -403,7 +449,7 @@ export function CategoryCardStack({ categories }: CategoryCardStackProps) {
               {/* Warm Golden Radial Backlight Glow behind the deck */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute -inset-16 sm:-inset-24 -z-10 rounded-full bg-[radial-gradient(circle,rgba(197,155,95,0.62)_0%,rgba(168,130,74,0.34)_38%,rgba(197,155,95,0.12)_62%,transparent_80%)] blur-[90px] animate-pulse transition-transform duration-1000 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                className="pointer-events-none absolute -inset-16 sm:-inset-24 -z-10 rounded-full bg-[radial-gradient(circle,rgba(197,155,95,0.62)_0%,rgba(168,130,74,0.34)_38%,rgba(197,155,95,0.12)_62%,transparent_80%)] blur-xl lg:blur-[90px] lg:animate-pulse motion-reduce:animate-none transition-transform duration-1000 ease-[cubic-bezier(0.22,1,0.36,1)]"
                 style={{
                   transform: `translate3d(${glowDriftX}px, 0, 0) scale(${glowScale})`,
                 }}
@@ -449,6 +495,8 @@ export function CategoryCardStack({ categories }: CategoryCardStackProps) {
                         <img
                           src={cat.image_url}
                           alt={cat.name}
+                          loading={idx === 0 ? 'eager' : 'lazy'}
+                          decoding="async"
                           draggable={false}
                           className="w-full h-full object-cover pointer-events-none"
                         />
@@ -464,7 +512,7 @@ export function CategoryCardStack({ categories }: CategoryCardStackProps) {
                       <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#14110E]/92 via-[#14110E]/25 to-transparent" />
 
                       {/* Top-left subtle index badge */}
-                      <span className="pointer-events-none absolute top-3.5 left-3.5 z-10 px-2.5 py-0.5 rounded-full bg-[#14110E]/75 border border-[#C59B5F]/40 text-[11px] font-medium text-[#C59B5F] tabular-slashed backdrop-blur-sm">
+                      <span className="pointer-events-none absolute top-3.5 left-3.5 z-10 px-2.5 py-0.5 rounded-full bg-[#14110E]/85 lg:bg-[#14110E]/75 border border-[#C59B5F]/40 text-[11px] font-medium text-[#C59B5F] tabular-slashed lg:backdrop-blur-sm">
                         {String(idx + 1).padStart(2, '0')}
                       </span>
 

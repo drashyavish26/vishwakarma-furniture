@@ -28,6 +28,8 @@ export function CategoryCard({ category }: { category: Category }) {
             src={category.image_url}
             alt={category.name}
             fill
+            loading="lazy"
+            decoding="async"
             className="object-cover group-hover:scale-[1.03] transition-transform duration-300 ease-out"
             sizes="(max-width: 768px) 50vw, 25vw"
           />

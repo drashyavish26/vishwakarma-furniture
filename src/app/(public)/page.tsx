@@ -147,16 +147,16 @@ export default async function HomePage() {
               Why Choose Us
             </h2>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-5 items-stretch">
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-5 items-stretch">
             {WHY_US.map(item => (
               <div
                 key={item.title}
-                className="flex flex-col items-center text-center p-6 rounded-sm bg-[#1B1713] border border-[#C59B5F]/20 shadow-lg shadow-[#14110E]/30 transition-all duration-300 ease-out hover:border-[#C59B5F]/45"
+                className="flex flex-col items-center text-center p-4 sm:p-6 rounded-sm bg-[#1B1713] border border-[#C59B5F]/20 shadow-lg shadow-[#14110E]/30 transition-all duration-300 ease-out hover:border-[#C59B5F]/45 last:col-span-2 lg:last:col-span-1"
               >
-                <div className="w-12 h-12 bg-[#C59B5F]/15 border border-[#C59B5F]/25 rounded-sm flex items-center justify-center mb-4">
-                  <item.icon className="w-6 h-6 text-[#C59B5F]" />
+                <div className="w-10 h-10 sm:w-12 sm:h-12 bg-[#C59B5F]/15 border border-[#C59B5F]/25 rounded-sm flex items-center justify-center mb-3 sm:mb-4">
+                  <item.icon className="w-5 h-5 sm:w-6 sm:h-6 text-[#C59B5F]" />
                 </div>
-                <h3 className="font-serif text-[#F7F4EF] text-lg font-semibold mb-2">
+                <h3 className="font-serif text-[#F7F4EF] text-base sm:text-lg font-semibold mb-1.5 sm:mb-2">
                   {item.title}
                 </h3>
                 <p className="text-stone-300 text-sm leading-relaxed">
@@ -201,6 +201,8 @@ export default async function HomePage() {
                         src={project.image_url}
                         alt={project.title}
                         fill
+                        loading="lazy"
+                        decoding="async"
                         className="object-cover group-hover:scale-[1.03] transition-transform duration-300 ease-out"
                         sizes="(max-width: 768px) 100vw, 33vw"
                       />

@@ -40,7 +40,7 @@ export function HeroVideo({ src, poster }: HeroVideoProps) {
       loop
       muted
       playsInline
-      preload="auto"
+      preload="metadata"
       poster={poster}
       aria-hidden="true"
       className="absolute inset-0 z-0 h-full w-full object-cover object-center"

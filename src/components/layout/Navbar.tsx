@@ -41,8 +41,8 @@ export function Navbar({ businessName, whatsapp }: NavbarProps) {
       className={cn(
         'fixed top-0 left-0 right-0 z-50 border-b transition-all duration-300 ease-out',
         scrolled
-          ? 'bg-[#F7F4EF]/95 backdrop-blur-md border-stone-300 shadow-md shadow-[#14110E]/10'
-          : 'bg-[#F7F4EF]/95 backdrop-blur-sm border-stone-200'
+          ? 'bg-[#F7F4EF]/[0.98] md:bg-[#F7F4EF]/95 md:backdrop-blur-md border-stone-300 shadow-md shadow-[#14110E]/10'
+          : 'bg-[#F7F4EF]/[0.98] md:bg-[#F7F4EF]/95 md:backdrop-blur-sm border-stone-200'
       )}
     >
       <nav aria-label="Primary Navigation" className="section-container">

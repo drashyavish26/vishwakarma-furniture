@@ -121,6 +121,8 @@ export default function OurWorkPage() {
                       src={project.image_url}
                       alt={project.title}
                       fill
+                      loading="lazy"
+                      decoding="async"
                       className="object-cover group-hover:scale-[1.03] transition-transform duration-300 ease-out"
                       sizes="(max-width: 768px) 100vw, 33vw"
                     />

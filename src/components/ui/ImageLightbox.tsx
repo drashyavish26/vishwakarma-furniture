@@ -185,7 +185,7 @@ export function ImageLightbox({ items, initialIndex, isOpen, onClose }: ImageLig
       role="dialog"
       aria-modal="true"
       aria-label={currentItem.title || currentItem.categoryName || 'Furniture image preview'}
-      className="fixed inset-0 z-50 bg-[#14110E]/95 backdrop-blur-sm flex flex-col justify-between select-none"
+      className="fixed inset-0 z-50 bg-[#14110E]/95 md:backdrop-blur-sm flex flex-col justify-between select-none"
       onClick={onClose}
     >
       {/* Top Bar Controls */}

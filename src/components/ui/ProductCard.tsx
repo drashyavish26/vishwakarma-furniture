@@ -77,6 +77,8 @@ export function ProductCard({ product, whatsapp = '919876543210', onOpenLightbox
           src={primaryImage.image_url}
           alt={altText}
           fill
+          loading="lazy"
+          decoding="async"
           className="object-cover w-full h-full group-hover:scale-[1.03] transition-transform duration-300 ease-out"
           sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
         />

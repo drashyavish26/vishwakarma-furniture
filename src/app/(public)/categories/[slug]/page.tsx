@@ -49,6 +49,7 @@ export default async function CategoryPage({ params, searchParams }: PageProps) 
           <img
             src={heroImageUrl}
             alt={category.name}
+            decoding="async"
             className="absolute inset-0 w-full h-full object-cover object-center"
           />
         ) : (
