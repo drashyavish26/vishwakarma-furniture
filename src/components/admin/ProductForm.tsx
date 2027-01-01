@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { Category, Subcategory, ProductImage } from '@/types'
 import { slugify } from '@/lib/utils'
+import { compressImageForUpload } from '@/lib/image-compress'
 import { Toast, useToast } from './Toast'
 import { Upload, X, Star, AlertCircle } from 'lucide-react'
 
@@ -142,8 +143,9 @@ export function ProductForm({ product }: ProductFormProps) {
       }
 
       try {
+        const preparedFile = await compressImageForUpload(file, { maxWidth: 1200, quality: 0.8 })
         const body = new FormData()
-        body.append('file', file)
+        body.append('file', preparedFile)
         body.append('folder', 'products')
         if (selectedCategory?.slug) {
           body.append('subfolder', selectedCategory.slug)

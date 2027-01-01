@@ -1,23 +1,38 @@
 'use client'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { MessageCircle, AlertCircle } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import { buildWhatsAppInquiryUrl, cn } from '@/lib/utils'
 
 interface WhatsAppButtonProps {
   whatsapp: string
   productName?: string
+  categoryName?: string
   className?: string
   variant?: 'default' | 'floating'
 }
 
-export function WhatsAppButton({ whatsapp, productName, className, variant = 'default' }: WhatsAppButtonProps) {
+export function WhatsAppButton({
+  whatsapp,
+  productName,
+  categoryName,
+  className,
+  variant = 'default',
+}: WhatsAppButtonProps) {
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const [currentPageUrl, setCurrentPageUrl] = useState('')
+
+  useEffect(() => {
+    setCurrentPageUrl(window.location.href)
+  }, [])
+
   const number = whatsapp.replace(/\D/g, '')
   const isValidNumber = number.length >= 10
-  const message = productName
-    ? `Hello, I am interested in ${productName}. Please share more details and pricing.`
-    : `Hello, I would like to know more about your furniture collection.`
-  const url = `https://wa.me/${number}?text=${encodeURIComponent(message)}`
+  const url = buildWhatsAppInquiryUrl({
+    whatsapp,
+    productName,
+    categoryName,
+    pageUrl: productName || categoryName ? currentPageUrl : undefined,
+  })
 
   const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
     if (!isValidNumber) {
@@ -26,6 +41,14 @@ export function WhatsAppButton({ whatsapp, productName, className, variant = 'de
       return
     }
     setErrorMsg(null)
+    if (productName || categoryName) {
+      e.currentTarget.href = buildWhatsAppInquiryUrl({
+        whatsapp,
+        productName,
+        categoryName,
+        pageUrl: window.location.href,
+      })
+    }
   }
 
   if (variant === 'floating') {

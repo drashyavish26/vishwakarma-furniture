@@ -6,12 +6,38 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
-export function generateWhatsAppUrl(whatsapp: string, productName?: string): string {
-  const baseNumber = whatsapp.replace(/\D/g, '')
-  const message = productName
-    ? `Hello, I am interested in ${productName}. Please share more details and pricing.`
-    : `Hello, I would like to know more about your furniture collection.`
-  return `https://wa.me/${baseNumber}?text=${encodeURIComponent(message)}`
+export function buildWhatsAppInquiryUrl(params: {
+  whatsapp: string
+  productName?: string | null
+  categoryName?: string | null
+  pageUrl?: string | null
+  imageUrl?: string | null
+}): string {
+  const baseNumber = params.whatsapp.replace(/\D/g, '')
+  const cleanName = params.productName?.trim()
+  const cleanCategory = params.categoryName?.trim()
+  const hasSpecificItem = Boolean(cleanName || cleanCategory)
+
+  const lines = [
+    hasSpecificItem
+      ? `Hello, I am interested in ${cleanName || cleanCategory}. Please share more details and pricing.`
+      : 'Hello, I would like to know more about your furniture collection.',
+  ]
+  if (cleanCategory) {
+    lines.push(`Category: ${cleanCategory}`)
+  }
+  if (params.pageUrl?.trim()) {
+    lines.push(`Page: ${params.pageUrl.trim()}`)
+  }
+  if (params.imageUrl?.trim()) {
+    lines.push(`Photo: ${params.imageUrl.trim()}`)
+  }
+
+  return `https://wa.me/${baseNumber}?text=${encodeURIComponent(lines.join('\n'))}`
+}
+
+export function generateWhatsAppUrl(whatsapp: string, productName?: string, categoryName?: string, pageUrl?: string): string {
+  return buildWhatsAppInquiryUrl({ whatsapp, productName, categoryName, pageUrl })
 }
 
 export function formatPrice(price: number | null): string {

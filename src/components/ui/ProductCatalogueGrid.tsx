@@ -1,5 +1,5 @@
 'use client'
-import { useState, useMemo, useRef } from 'react'
+import { useState, useMemo, useRef, useEffect } from 'react'
 import { Product, Subcategory } from '@/types'
 import { formatPrice, generateWhatsAppUrl } from '@/lib/utils'
 import { ProductCard, buildProductWhatsAppUrl } from './ProductCard'
@@ -39,7 +39,12 @@ export function ProductCatalogueGrid({
 
   const [selectedSubSlug, setSelectedSubSlug] = useState<string>(validInitialSlug)
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null)
+  const [currentPageUrl, setCurrentPageUrl] = useState('')
   const gridRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    setCurrentPageUrl(window.location.href)
+  }, [selectedSubSlug])
 
   const handleSelectSubcategory = (slug: string) => {
     setSelectedSubSlug(slug)
@@ -53,6 +58,7 @@ export function ProductCatalogueGrid({
         url.searchParams.set('sub', slug)
       }
       window.history.replaceState(null, '', url.pathname + url.search + url.hash)
+      setCurrentPageUrl(url.href)
     }
 
     if (gridRef.current) {
@@ -129,13 +135,13 @@ export function ProductCatalogueGrid({
         categoryName: catLabel,
         priceLabel: product.price ? formatPrice(product.price) : 'Price on Request',
         whatsappUrl: hasValidWhatsApp
-          ? buildProductWhatsAppUrl(whatsapp, product, primaryImage.image_url)
+          ? buildProductWhatsAppUrl(whatsapp, product, primaryImage.image_url, currentPageUrl)
           : '/contact',
       })
     })
 
     return { lightboxItems: items, productToLightboxIdx: indexMap }
-  }, [filteredProducts, whatsapp, hasValidWhatsApp])
+  }, [filteredProducts, whatsapp, hasValidWhatsApp, currentPageUrl])
 
   return (
     <>

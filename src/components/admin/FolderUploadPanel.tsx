@@ -3,6 +3,7 @@ import { useState, useEffect, useRef } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { Category, Subcategory } from '@/types'
 import { FolderUp, Upload, AlertCircle, CheckCircle, X } from 'lucide-react'
+import { compressImageForUpload } from '@/lib/image-compress'
 
 const MAX_FILE_BYTES = 50 * 1024 * 1024 // 50 MB
 const ALLOWED_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp', '.avif', '.gif']
@@ -165,8 +166,9 @@ export function FolderUploadPanel({ onComplete }: FolderUploadPanelProps) {
 
       let publicUrl = ''
       try {
+        const preparedFile = await compressImageForUpload(file, { maxWidth: 1200, quality: 0.8 })
         const body = new FormData()
-        body.append('file', file)
+        body.append('file', preparedFile)
         body.append('folder', 'products')
         body.append('subfolder', categorySlug)
 

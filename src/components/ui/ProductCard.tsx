@@ -1,7 +1,8 @@
 'use client'
+import { useEffect, useState } from 'react'
 import Image from 'next/image'
 import { Product } from '@/types'
-import { formatPrice } from '@/lib/utils'
+import { buildWhatsAppInquiryUrl, formatPrice } from '@/lib/utils'
 import { MessageCircle } from 'lucide-react'
 
 interface ProductCardProps {
@@ -11,26 +12,36 @@ interface ProductCardProps {
   dark?: boolean
 }
 
-export function buildProductWhatsAppUrl(whatsapp: string, product: Product, imageUrl?: string): string {
-  const number = whatsapp.replace(/\D/g, '')
-  const cleanName = product.name?.trim()
+export function buildProductWhatsAppUrl(
+  whatsapp: string,
+  product: Product,
+  imageUrl?: string,
+  pageUrl?: string
+): string {
+  const cleanName = product.name?.trim() || undefined
   const catName =
     product.category && typeof product.category === 'object'
       ? product.category.name
-      : undefined
+      : typeof product.category === 'string'
+        ? product.category
+        : undefined
 
-  const itemLabel = cleanName || catName || 'this furniture piece'
-  const parts = [`Hello, I am interested in ${itemLabel}. Please share more details and pricing.`]
-  if (cleanName && catName) {
-    parts.push(`Category: ${catName}`)
-  }
-  if (imageUrl) {
-    parts.push(`Photo: ${imageUrl}`)
-  }
-  return `https://wa.me/${number}?text=${encodeURIComponent(parts.join('\n'))}`
+  return buildWhatsAppInquiryUrl({
+    whatsapp,
+    productName: cleanName,
+    categoryName: catName,
+    pageUrl,
+    imageUrl,
+  })
 }
 
 export function ProductCard({ product, whatsapp = '919876543210', onOpenLightbox, dark = false }: ProductCardProps) {
+  const [currentPageUrl, setCurrentPageUrl] = useState('')
+
+  useEffect(() => {
+    setCurrentPageUrl(window.location.href)
+  }, [])
+
   const primaryImage = product.product_images?.find(img => img.is_primary) || product.product_images?.[0]
   const cleanName = product.name?.trim() || ''
   const categoryName =
@@ -43,7 +54,7 @@ export function ProductCard({ product, whatsapp = '919876543210', onOpenLightbox
   const cleanWhatsApp = whatsapp.replace(/\D/g, '')
   const hasValidWhatsApp = cleanWhatsApp.length >= 10
   const whatsappUrl = hasValidWhatsApp
-    ? buildProductWhatsAppUrl(whatsapp, product, primaryImage?.image_url)
+    ? buildProductWhatsAppUrl(whatsapp, product, primaryImage?.image_url, currentPageUrl)
     : '/contact'
 
   const priceLabel = product.price ? formatPrice(product.price) : 'Price on Request'
@@ -112,7 +123,17 @@ export function ProductCard({ product, whatsapp = '919876543210', onOpenLightbox
         href={whatsappUrl}
         target={hasValidWhatsApp ? '_blank' : undefined}
         rel={hasValidWhatsApp ? 'noopener noreferrer' : undefined}
-        onClick={e => e.stopPropagation()}
+        onClick={e => {
+          e.stopPropagation()
+          if (hasValidWhatsApp) {
+            e.currentTarget.href = buildProductWhatsAppUrl(
+              whatsapp,
+              product,
+              primaryImage?.image_url,
+              window.location.href
+            )
+          }
+        }}
         onKeyDown={e => e.stopPropagation()}
         aria-label={`Enquire about ${altText} on WhatsApp`}
         title="Enquire on WhatsApp"

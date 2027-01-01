@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/client'
 import { Project } from '@/types'
 import { Plus, Pencil, Trash2, Upload, X, Check } from 'lucide-react'
 import { Toast, useToast } from '@/components/admin/Toast'
+import { compressImageForUpload } from '@/lib/image-compress'
 import { ConfirmModal } from '@/components/admin/ConfirmModal'
 
 const PROJECT_CATEGORIES = [
@@ -40,8 +41,9 @@ export default function AdminProjectsPage() {
     if (file.size > 50 * 1024 * 1024) { show('Max file size is 50MB', 'error'); return }
     setImageUploading(true)
     try {
+      const preparedFile = await compressImageForUpload(file, { maxWidth: 1200, quality: 0.8 })
       const body = new FormData()
-      body.append('file', file)
+      body.append('file', preparedFile)
       body.append('folder', 'projects')
       const res = await fetch('/api/upload', { method: 'POST', body })
       const json = (await res.json()) as { url?: string; error?: string }

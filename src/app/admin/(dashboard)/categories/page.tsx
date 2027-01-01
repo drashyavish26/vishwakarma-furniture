@@ -3,6 +3,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { Category, Subcategory } from '@/types'
 import { slugify } from '@/lib/utils'
+import { compressImageForUpload } from '@/lib/image-compress'
 import { Plus, Pencil, Trash2, Upload, X, Check } from 'lucide-react'
 import { Toast, useToast } from '@/components/admin/Toast'
 import { ConfirmModal } from '@/components/admin/ConfirmModal'
@@ -38,8 +39,9 @@ export default function AdminCategoriesPage() {
     if (file.size > 50 * 1024 * 1024) { show('Max file size is 50MB', 'error'); return }
     setImageUploading(true)
     try {
+      const preparedFile = await compressImageForUpload(file, { maxWidth: 1200, quality: 0.8 })
       const body = new FormData()
-      body.append('file', file)
+      body.append('file', preparedFile)
       body.append('folder', 'categories')
       if (editing?.slug || editing?.name) {
         body.append('subfolder', editing.slug || slugify(editing.name || ''))
@@ -70,8 +72,9 @@ export default function AdminCategoriesPage() {
     if (file.size > 50 * 1024 * 1024) { show('Max file size is 50MB', 'error'); return }
     setUploadingSubId(sub.id)
     try {
+      const preparedFile = await compressImageForUpload(file, { maxWidth: 1200, quality: 0.8 })
       const body = new FormData()
-      body.append('file', file)
+      body.append('file', preparedFile)
       body.append('folder', 'categories')
       body.append('subfolder', `sub-${sub.slug}`)
       const res = await fetch('/api/upload', { method: 'POST', body })

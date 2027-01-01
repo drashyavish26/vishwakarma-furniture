@@ -136,6 +136,7 @@ export default async function ProductPage({ params }: PageProps) {
               <WhatsAppButton
                 whatsapp={settings.whatsapp}
                 productName={displayTitle}
+                categoryName={categoryName || undefined}
                 className="flex-1 justify-center py-3 whitespace-nowrap"
               />
               <a
