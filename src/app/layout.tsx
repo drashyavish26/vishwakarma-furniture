@@ -8,6 +8,9 @@ export const metadata: Metadata = {
   },
   description: 'Discover beautifully crafted Sagwan (Teak Wood) furniture, sofas, beds, mattresses, and custom furniture.',
   keywords: ['furniture', 'sagwan', 'teak wood', 'sofa', 'beds', 'mattresses', 'custom furniture'],
+  verification: {
+    google: 'KaFBC09YCKXO-nGFuNTeJL0jWK3MJOm69xJhCTpzgd4',
+  },
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
