@@ -1,5 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
-import { Category, Product, Project, SiteSettings } from '@/types'
+import { Category, Subcategory, Product, Project, SiteSettings } from '@/types'
 import { DEFAULT_CATEGORIES, DEFAULT_SETTINGS } from '@/lib/utils'
 
 export async function getSiteSettings(): Promise<SiteSettings> {
@@ -14,13 +14,20 @@ export async function getSiteSettings(): Promise<SiteSettings> {
   }
 }
 
+function normalizeCategoryDisplay(cat: Category): Category {
+  if (cat.slug === 'sagwan-furniture' && cat.name === 'Sagwan Furniture') {
+    return { ...cat, name: 'Doors' }
+  }
+  return cat
+}
+
 export async function getCategories(): Promise<Category[]> {
   try {
     const supabase = await createClient()
     const { data, error } = await supabase
       .from('categories').select('*').order('display_order', { ascending: true })
     if (error || !data) return DEFAULT_CATEGORIES as Category[]
-    return data
+    return data.map(normalizeCategoryDisplay)
   } catch {
     return DEFAULT_CATEGORIES as Category[]
   }
@@ -70,14 +77,34 @@ export async function getCategoryBySlug(slug: string): Promise<Category | null> 
     const supabase = await createClient()
     const { data, error } = await supabase
       .from('categories').select('*').eq('slug', slug).single()
-    if (error || !data) {
-      const fallback = DEFAULT_CATEGORIES.find(c => c.slug === slug)
-      return (fallback as Category) || null
+    if (!error && data) return normalizeCategoryDisplay(data)
+
+    if (slug === 'doors') {
+      const { data: legacy } = await supabase
+        .from('categories').select('*').eq('slug', 'sagwan-furniture').single()
+      if (legacy) return normalizeCategoryDisplay(legacy)
     }
-    return data
+
+    const fallback = DEFAULT_CATEGORIES.find(c => c.slug === slug)
+    return (fallback as Category) || null
   } catch {
     const fallback = DEFAULT_CATEGORIES.find(c => c.slug === slug)
     return (fallback as Category) || null
+  }
+}
+
+export async function getSubcategoriesByCategoryId(categoryId: string): Promise<Subcategory[]> {
+  try {
+    const supabase = await createClient()
+    const { data, error } = await supabase
+      .from('subcategories')
+      .select('*')
+      .eq('category_id', categoryId)
+      .order('sort_order', { ascending: true })
+    if (error || !data) return []
+    return data
+  } catch {
+    return []
   }
 }
 
@@ -99,14 +126,24 @@ export async function getProducts(options?: {
     if (options?.search) query = query.ilike('name', `%${options.search}%`)
     if (options?.categorySlug) {
       const categories = await getCategories()
-      const cat = categories.find(c => c.slug === options.categorySlug)
+      const cat =
+        categories.find(c => c.slug === options.categorySlug) ||
+        (options.categorySlug === 'doors'
+          ? categories.find(c => c.slug === 'sagwan-furniture')
+          : undefined)
       if (cat) query = query.eq('category_id', cat.id)
     }
     if (options?.limit) query = query.limit(options.limit)
 
     const { data, error } = await query
     if (error || !data) return []
-    return data
+    return data.map(p => ({
+      ...p,
+      category:
+        p.category && typeof p.category === 'object'
+          ? normalizeCategoryDisplay(p.category as Category)
+          : p.category,
+    }))
   } catch { return [] }
 }
 

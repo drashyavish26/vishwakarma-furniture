@@ -46,12 +46,12 @@ export const DEFAULT_SETTINGS: SiteSettings = {
 }
 
 export const DEFAULT_CATEGORIES = [
-  { id: '1', name: 'Sofa Sets', slug: 'sofa-sets', description: 'Luxurious sofa sets', image_url: null, display_order: 1, created_at: '' },
+  { id: '1', name: 'Cupboards', slug: 'cupboards', description: 'Handcrafted wooden cupboards & wardrobes', image_url: null, display_order: 1, created_at: '' },
   { id: '2', name: 'Wooden Beds', slug: 'wooden-beds', description: 'Beautifully crafted wooden beds', image_url: null, display_order: 2, created_at: '' },
-  { id: '3', name: 'Sagwan Furniture', slug: 'sagwan-furniture', description: 'Premium Sagwan furniture', image_url: null, display_order: 3, created_at: '' },
+  { id: '3', name: 'Doors', slug: 'doors', description: 'Solid Sagwan & designer wooden doors', image_url: null, display_order: 3, created_at: '' },
   { id: '4', name: 'Dining Tables', slug: 'dining-tables', description: 'Elegant dining tables', image_url: null, display_order: 4, created_at: '' },
   { id: '5', name: 'Sofa Fabrics', slug: 'sofa-fabrics', description: 'Premium sofa fabrics', image_url: null, display_order: 5, created_at: '' },
   { id: '6', name: 'Mattresses', slug: 'mattresses', description: 'High-comfort mattresses', image_url: null, display_order: 6, created_at: '' },
   { id: '7', name: 'Customized Furniture', slug: 'customized-furniture', description: 'Bespoke furniture', image_url: null, display_order: 7, created_at: '' },
-  { id: '8', name: 'Other Furniture', slug: 'other-furniture', description: 'Wardrobes, cabinets and more', image_url: null, display_order: 8, created_at: '' },
+  { id: '8', name: 'Other Furniture', slug: 'other-furniture', description: 'Dressers, cabinets and more', image_url: null, display_order: 8, created_at: '' },
 ]

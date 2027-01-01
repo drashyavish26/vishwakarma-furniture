@@ -37,17 +37,27 @@ export default function AdminProjectsPage() {
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
-    if (file.size > 5 * 1024 * 1024) { show('Max file size is 5MB', 'error'); return }
+    if (file.size > 50 * 1024 * 1024) { show('Max file size is 50MB', 'error'); return }
     setImageUploading(true)
-    const supabase = createClient()
-    const { data, error } = await supabase.storage
-      .from('project-images')
-      .upload(`${Date.now()}-${file.name.replace(/\s+/g, '-')}`, file)
-    if (error) { show(error.message, 'error'); setImageUploading(false); return }
-    const { data: { publicUrl } } = supabase.storage.from('project-images').getPublicUrl(data.path)
-    setEditing(prev => prev ? { ...prev, image_url: publicUrl } : prev)
-    setImageUploading(false)
-    show('Photo uploaded!')
+    try {
+      const body = new FormData()
+      body.append('file', file)
+      body.append('folder', 'projects')
+      const res = await fetch('/api/upload', { method: 'POST', body })
+      const json = (await res.json()) as { url?: string; error?: string }
+      if (!res.ok || !json.url) {
+        show(json.error || 'Photo upload failed', 'error')
+        setImageUploading(false)
+        return
+      }
+      setEditing(prev => prev ? { ...prev, image_url: json.url! } : prev)
+      show('Photo uploaded to R2!')
+    } catch {
+      show('Failed to upload photo. Check your connection and R2 settings.', 'error')
+    } finally {
+      setImageUploading(false)
+      e.target.value = ''
+    }
   }
 
   const handleSave = async () => {

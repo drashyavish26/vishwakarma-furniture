@@ -100,15 +100,63 @@ CREATE POLICY "Admin can manage categories"
 
 -- Seed default categories
 INSERT INTO categories (name, slug, description, display_order) VALUES
-  ('Sofa Sets',           'sofa-sets',           'Luxurious sofa sets crafted for comfort and style, available in various fabrics and designs.',           1),
-  ('Wooden Beds',         'wooden-beds',         'Beautifully crafted wooden beds combining elegance with durability for your perfect bedroom.',           2),
-  ('Sagwan Furniture',    'sagwan-furniture',    'Premium Sagwan (Teak Wood) furniture known for its strength, beauty, and longevity.',                   3),
-  ('Dining Tables',       'dining-tables',       'Elegant dining tables in wood and glass designs to bring your family together.',                        4),
+  ('Cupboards',           'cupboards',           'Spacious handcrafted wooden cupboards and wardrobes built to last.',                        1),
+  ('Wooden Beds',         'wooden-beds',         'Beautifully crafted wooden beds combining elegance with durability for your perfect bedroom.', 2),
+  ('Doors',               'doors',               'Solid Sagwan & designer wooden doors known for their strength, beauty, and longevity.',       3),
+  ('Dining Tables',       'dining-tables',       'Elegant dining tables in wood and glass designs to bring your family together.',              4),
   ('Sofa Fabrics',        'sofa-fabrics',        'Premium quality sofa fabrics available in various textures, colors, and patterns.',                     5),
   ('Mattresses',          'mattresses',          'High-comfort foam and spring mattresses for a restful, rejuvenating sleep experience.',                  6),
   ('Customized Furniture','customized-furniture','Bespoke furniture crafted to your exact specifications, dimensions, and design preferences.',            7),
   ('Other Furniture',     'other-furniture',     'Wardrobes, dressers, cabinets, and more furniture pieces for every room.',                              8)
 ON CONFLICT (slug) DO NOTHING;
+
+-- ============================================================
+-- TABLE: subcategories
+-- ============================================================
+CREATE TABLE IF NOT EXISTS subcategories (
+  id          UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
+  category_id UUID        NOT NULL REFERENCES categories(id) ON DELETE CASCADE,
+  name        TEXT        NOT NULL,
+  slug        TEXT        NOT NULL,
+  image_url   TEXT,
+  sort_order  INT         DEFAULT 0,
+  created_at  TIMESTAMPTZ DEFAULT NOW(),
+  UNIQUE (category_id, slug)
+);
+
+ALTER TABLE subcategories ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Anyone can view subcategories"
+  ON subcategories FOR SELECT TO anon, authenticated USING (true);
+
+CREATE POLICY "Admin can manage subcategories"
+  ON subcategories FOR ALL TO authenticated
+  USING (is_admin()) WITH CHECK (is_admin());
+
+-- Seed default subcategories (matches both updated & legacy category slugs)
+INSERT INTO subcategories (category_id, name, slug, sort_order)
+SELECT id, 'Modern Sofa', 'modern-sofa', 1 FROM categories WHERE slug IN ('sofa', 'sofa-sets') LIMIT 1
+ON CONFLICT (category_id, slug) DO NOTHING;
+
+INSERT INTO subcategories (category_id, name, slug, sort_order)
+SELECT id, 'Classic Sofa', 'classic-sofa', 2 FROM categories WHERE slug IN ('sofa', 'sofa-sets') LIMIT 1
+ON CONFLICT (category_id, slug) DO NOTHING;
+
+INSERT INTO subcategories (category_id, name, slug, sort_order)
+SELECT id, 'Plywood Beds', 'plywood-beds', 1 FROM categories WHERE slug IN ('beds', 'wooden-beds') LIMIT 1
+ON CONFLICT (category_id, slug) DO NOTHING;
+
+INSERT INTO subcategories (category_id, name, slug, sort_order)
+SELECT id, 'Sagwan Wood Beds', 'sagwan-wood-beds', 2 FROM categories WHERE slug IN ('beds', 'wooden-beds') LIMIT 1
+ON CONFLICT (category_id, slug) DO NOTHING;
+
+INSERT INTO subcategories (category_id, name, slug, sort_order)
+SELECT id, 'Single Door', 'single-door', 1 FROM categories WHERE slug IN ('doors', 'sagwan-furniture') LIMIT 1
+ON CONFLICT (category_id, slug) DO NOTHING;
+
+INSERT INTO subcategories (category_id, name, slug, sort_order)
+SELECT id, 'Double Door', 'double-door', 2 FROM categories WHERE slug IN ('doors', 'sagwan-furniture') LIMIT 1
+ON CONFLICT (category_id, slug) DO NOTHING;
 
 -- ============================================================
 -- TABLE: products
@@ -119,6 +167,7 @@ CREATE TABLE IF NOT EXISTS products (
   slug                    TEXT        UNIQUE NOT NULL,
   description             TEXT,
   category_id             UUID        REFERENCES categories(id) ON DELETE SET NULL,
+  subcategory_id          UUID        REFERENCES subcategories(id) ON DELETE SET NULL,
   price                   NUMERIC(10, 2),
   material                TEXT,
   sizes                   TEXT[]      DEFAULT '{}',

@@ -1,7 +1,7 @@
 'use client'
 import { useState, useEffect, useRef } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { Category } from '@/types'
+import { Category, Subcategory } from '@/types'
 import { FolderUp, Upload, AlertCircle, CheckCircle, X } from 'lucide-react'
 
 const MAX_FILE_BYTES = 50 * 1024 * 1024 // 50 MB
@@ -18,7 +18,10 @@ interface FolderUploadPanelProps {
 
 export function FolderUploadPanel({ onComplete }: FolderUploadPanelProps) {
   const [categories, setCategories] = useState<Category[]>([])
+  const [subcategories, setSubcategories] = useState<Subcategory[]>([])
+  const [subcategoriesSupported, setSubcategoriesSupported] = useState(true)
   const [selectedCategoryId, setSelectedCategoryId] = useState('')
+  const [selectedSubcategoryId, setSelectedSubcategoryId] = useState('')
   const [selectedFiles, setSelectedFiles] = useState<SelectedImageFile[]>([])
   const [uploading, setUploading] = useState(false)
   const [progress, setProgress] = useState({ current: 0, total: 0 })
@@ -47,7 +50,33 @@ export function FolderUploadPanel({ onComplete }: FolderUploadPanelProps) {
     loadCategories()
   }, [])
 
-  // Cleanup object URLs on unmount or when selection changes
+  useEffect(() => {
+    async function loadSubcategories() {
+      if (!selectedCategoryId) {
+        setSubcategories([])
+        setSelectedSubcategoryId('')
+        return
+      }
+      const supabase = createClient()
+      const { data, error } = await supabase
+        .from('subcategories')
+        .select('*')
+        .eq('category_id', selectedCategoryId)
+        .order('sort_order', { ascending: true })
+
+      if (error) {
+        setSubcategoriesSupported(false)
+        setSubcategories([])
+        setSelectedSubcategoryId('')
+        return
+      }
+      setSubcategoriesSupported(true)
+      setSubcategories(data || [])
+      setSelectedSubcategoryId('')
+    }
+    loadSubcategories()
+  }, [selectedCategoryId])
+
   useEffect(() => {
     return () => {
       selectedFiles.forEach(item => URL.revokeObjectURL(item.previewUrl))
@@ -72,7 +101,7 @@ export function FolderUploadPanel({ onComplete }: FolderUploadPanelProps) {
 
     for (const file of rawFiles) {
       if (!isImageFile(file)) {
-        continue // Skip non-image system files (e.g. .DS_Store, Thumbs.db)
+        continue
       }
       if (file.size > MAX_FILE_BYTES) {
         const mb = (file.size / (1024 * 1024)).toFixed(1)
@@ -134,35 +163,44 @@ export function FolderUploadPanel({ onComplete }: FolderUploadPanelProps) {
         continue
       }
 
-      const cleanFileName = file.name.replace(/[^a-zA-Z0-9._-]/g, '-')
-      const storagePath = `${categorySlug}/${Date.now()}-${i}-${cleanFileName}`
+      let publicUrl = ''
+      try {
+        const body = new FormData()
+        body.append('file', file)
+        body.append('folder', 'products')
+        body.append('subfolder', categorySlug)
 
-      const { data: storageData, error: storageError } = await supabase.storage
-        .from('product-images')
-        .upload(storagePath, file)
+        const res = await fetch('/api/upload', { method: 'POST', body })
+        const json = (await res.json()) as { url?: string; error?: string }
 
-      if (storageError || !storageData) {
-        uploadErrors.push(`"${file.name}" storage upload failed: ${storageError?.message || 'Unknown error'}`)
+        if (!res.ok || !json.url) {
+          uploadErrors.push(`"${file.name}" upload failed: ${json.error || `HTTP ${res.status}`}`)
+          continue
+        }
+        publicUrl = json.url
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Network error'
+        uploadErrors.push(`"${file.name}" upload failed: ${msg}`)
         continue
       }
 
-      const { data: { publicUrl } } = supabase.storage
-        .from('product-images')
-        .getPublicUrl(storageData.path)
-
       const uniqueSlug = `${categorySlug}-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`
+      const insertPayload: Record<string, unknown> = {
+        name: '',
+        slug: uniqueSlug,
+        category_id: selectedCategoryId,
+        customization_available: true,
+        is_featured: false,
+        is_available: true,
+        display_order: i,
+      }
+      if (subcategoriesSupported || selectedSubcategoryId) {
+        insertPayload.subcategory_id = selectedSubcategoryId || null
+      }
 
       const { data: productRow, error: productError } = await supabase
         .from('products')
-        .insert({
-          name: '',
-          slug: uniqueSlug,
-          category_id: selectedCategoryId,
-          customization_available: true,
-          is_featured: false,
-          is_available: true,
-          display_order: i,
-        })
+        .insert(insertPayload)
         .select('id')
         .single()
 
@@ -193,7 +231,7 @@ export function FolderUploadPanel({ onComplete }: FolderUploadPanelProps) {
 
     if (successCount > 0) {
       setSuccessMessage(
-        `Uploaded ${successCount} of ${selectedFiles.length} photo${selectedFiles.length !== 1 ? 's' : ''} into ${category?.name || 'category'}.`
+        `Uploaded ${successCount} of ${selectedFiles.length} photo${selectedFiles.length !== 1 ? 's' : ''} to R2 inside ${category?.name || 'category'}.`
       )
       setSelectedFiles([])
       onComplete?.()
@@ -206,15 +244,15 @@ export function FolderUploadPanel({ onComplete }: FolderUploadPanelProps) {
         <div>
           <h2 className="font-serif text-xl text-[#14110E] flex items-center gap-2">
             <FolderUp className="w-5 h-5 text-[#8B6730]" />
-            <span>Bulk Whole-Folder Upload</span>
+            <span>Bulk Whole-Folder Upload (Cloudflare R2)</span>
           </h2>
           <p className="text-xs sm:text-sm text-stone-600 mt-1">
-            Select a category and choose a whole folder of photos. Each image is added straight to your catalogue without typing product names.
+            Select a category (and optional subcategory), then pick a whole folder of photos. Each image uploads directly to R2 and is added to your catalogue.
           </p>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end mb-5">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end mb-5">
         <div>
           <label htmlFor="folder-category" className="admin-label">
             Target Category *
@@ -230,6 +268,28 @@ export function FolderUploadPanel({ onComplete }: FolderUploadPanelProps) {
             {categories.map(cat => (
               <option key={cat.id} value={cat.id}>
                 {cat.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label htmlFor="folder-subcategory" className="admin-label">
+            Subcategory (Optional)
+          </label>
+          <select
+            id="folder-subcategory"
+            value={selectedSubcategoryId}
+            onChange={e => setSelectedSubcategoryId(e.target.value)}
+            disabled={uploading || !selectedCategoryId || subcategories.length === 0}
+            className="admin-input disabled:opacity-60"
+          >
+            <option value="">
+              {subcategories.length === 0 ? 'No subcategories' : 'All / Unassigned'}
+            </option>
+            {subcategories.map(sub => (
+              <option key={sub.id} value={sub.id}>
+                {sub.name}
               </option>
             ))}
           </select>

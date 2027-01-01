@@ -267,12 +267,13 @@ export function ContactContent({ settings }: { settings: SiteSettings }) {
                       onChange={e => setForm(f => ({ ...f, interest: e.target.value }))}
                       className="admin-input"
                     >
-                      <option value="Sofa Sets">Sofa Sets &amp; Couches</option>
+                      <option value="Cupboards">Cupboards &amp; Wardrobes</option>
                       <option value="Wooden Beds">Wooden / Sagwan Beds</option>
+                      <option value="Doors">Solid Sagwan &amp; Designer Doors</option>
                       <option value="Dining Tables">Dining Tables &amp; Chairs</option>
+                      <option value="Sofa Fabrics">Sofa Fabrics &amp; Re-upholstery</option>
                       <option value="Foam & Mattresses">Foam &amp; Mattresses</option>
                       <option value="Custom Furniture">Customized Bespoke Furniture</option>
-                      <option value="Sofa Fabrics">Sofa Fabrics &amp; Re-upholstery</option>
                       <option value="General Inquiry">General Inquiry</option>
                     </select>
                   </div>

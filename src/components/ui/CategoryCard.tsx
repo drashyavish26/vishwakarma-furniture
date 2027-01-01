@@ -4,8 +4,10 @@ import { Category } from '@/types'
 import { ArrowRight } from 'lucide-react'
 
 const CATEGORY_ICONS: Record<string, string> = {
+  'cupboards': '🗄️',
   'sofa-sets': '🛋️',
   'wooden-beds': '🛏️',
+  'doors': '🚪',
   'sagwan-furniture': '🪵',
   'dining-tables': '🍽️',
   'sofa-fabrics': '🧵',

@@ -54,6 +54,18 @@ export default function AdminProductsPage() {
   const handleDelete = async () => {
     if (!deleteId) return
     setDeleting(true)
+    const targetProduct = products.find(p => p.id === deleteId)
+    const imgs = (targetProduct?.product_images as ImgRow[] | undefined) || []
+    for (const img of imgs) {
+      if (img.image_url && !img.image_url.includes('supabase.co')) {
+        fetch('/api/upload', {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url: img.image_url }),
+        }).catch(() => {})
+      }
+    }
+
     const supabase = createClient()
     const { error } = await supabase.from('products').delete().eq('id', deleteId)
     setDeleteId(null)

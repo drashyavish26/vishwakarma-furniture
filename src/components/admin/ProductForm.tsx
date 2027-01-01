@@ -2,7 +2,7 @@
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
-import { Category, ProductImage } from '@/types'
+import { Category, Subcategory, ProductImage } from '@/types'
 import { slugify } from '@/lib/utils'
 import { Toast, useToast } from './Toast'
 import { Upload, X, Star, AlertCircle } from 'lucide-react'
@@ -13,6 +13,7 @@ interface ProductFormData {
   slug: string
   description: string | null
   category_id: string | null
+  subcategory_id?: string | null
   price: number | null
   material: string | null
   sizes: string[]
@@ -45,6 +46,8 @@ export function ProductForm({ product }: ProductFormProps) {
   const { toast, show, hide } = useToast()
 
   const [categories, setCategories] = useState<Category[]>([])
+  const [subcategories, setSubcategories] = useState<Subcategory[]>([])
+  const [subcategoriesSupported, setSubcategoriesSupported] = useState(true)
   const [loading, setLoading] = useState(false)
   const [images, setImages] = useState<ProductImage[]>(product?.product_images || [])
   const [uploadingImages, setUploadingImages] = useState(false)
@@ -56,6 +59,7 @@ export function ProductForm({ product }: ProductFormProps) {
     slug: product?.slug || '',
     description: product?.description || '',
     category_id: product?.category_id || '',
+    subcategory_id: product?.subcategory_id || '',
     price: product?.price?.toString() || '',
     material: product?.material || '',
     sizes: product?.sizes?.join(', ') || '',
@@ -79,6 +83,38 @@ export function ProductForm({ product }: ProductFormProps) {
     fetchCategories()
   }, [])
 
+  useEffect(() => {
+    async function fetchSubcategories() {
+      if (!form.category_id) {
+        setSubcategories([])
+        return
+      }
+      const client = createClient()
+      const { data, error } = await client
+        .from('subcategories')
+        .select('*')
+        .eq('category_id', form.category_id)
+        .order('sort_order', { ascending: true })
+
+      if (error) {
+        // Subcategories table might not be migrated yet; fail gracefully without breaking product saves
+        setSubcategoriesSupported(false)
+        setSubcategories([])
+        return
+      }
+
+      setSubcategoriesSupported(true)
+      const rows = data || []
+      setSubcategories(rows)
+      setForm(f => {
+        if (!f.subcategory_id) return f
+        const stillValid = rows.some(s => s.id === f.subcategory_id)
+        return stillValid ? f : { ...f, subcategory_id: '' }
+      })
+    }
+    fetchSubcategories()
+  }, [form.category_id])
+
   const handleNameChange = (name: string) => {
     setFormError(null)
     setForm(f => ({ ...f, name, slug: product ? f.slug : slugify(name) }))
@@ -92,6 +128,7 @@ export function ProductForm({ product }: ProductFormProps) {
 
     const errors: string[] = []
     let uploadedCount = 0
+    const selectedCategory = categories.find(c => c.id === form.category_id)
 
     for (const file of files) {
       if (file.size > 50 * 1024 * 1024) {
@@ -103,24 +140,38 @@ export function ProductForm({ product }: ProductFormProps) {
         errors.push(`"${file.name}" has unsupported format "${file.type}". Use JPG, PNG, or WebP images.`)
         continue
       }
-      const fileName = `${Date.now()}-${file.name.replace(/\s+/g, '-')}`
-      const { data, error } = await supabase.storage.from('product-images').upload(fileName, file)
-      if (error) {
-        errors.push(`Could not upload "${file.name}": ${error.message}. Ensure the "product-images" storage bucket exists and is accessible.`)
-        continue
+
+      try {
+        const body = new FormData()
+        body.append('file', file)
+        body.append('folder', 'products')
+        if (selectedCategory?.slug) {
+          body.append('subfolder', selectedCategory.slug)
+        }
+
+        const res = await fetch('/api/upload', { method: 'POST', body })
+        const json = (await res.json()) as { url?: string; error?: string }
+
+        if (!res.ok || !json.url) {
+          errors.push(`Could not upload "${file.name}": ${json.error || `HTTP ${res.status}`}`)
+          continue
+        }
+
+        setImages(prev => [
+          ...prev,
+          {
+            id: `temp-${Date.now()}-${Math.random()}`,
+            product_id: product?.id || '',
+            image_url: json.url!,
+            is_primary: prev.length === 0,
+            display_order: prev.length,
+          },
+        ])
+        uploadedCount++
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Network error'
+        errors.push(`Could not upload "${file.name}": ${msg}`)
       }
-      const { data: { publicUrl } } = supabase.storage.from('product-images').getPublicUrl(data.path)
-      setImages(prev => [
-        ...prev,
-        {
-          id: `temp-${Date.now()}-${Math.random()}`,
-          product_id: product?.id || '',
-          image_url: publicUrl,
-          is_primary: prev.length === 0,
-          display_order: prev.length,
-        },
-      ])
-      uploadedCount++
     }
 
     setUploadingImages(false)
@@ -135,6 +186,15 @@ export function ProductForm({ product }: ProductFormProps) {
   }
 
   const removeImage = (idx: number) => {
+    const removed = images[idx]
+    if (removed?.image_url && !removed.image_url.includes('supabase.co')) {
+      fetch('/api/upload', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: removed.image_url }),
+      }).catch(() => {})
+    }
+
     setImages(prev => {
       const updated = prev.filter((_, i) => i !== idx)
       if (updated.length > 0 && !updated.some(img => img.is_primary)) {
@@ -164,7 +224,7 @@ export function ProductForm({ product }: ProductFormProps) {
 
     setLoading(true)
 
-    const productData = {
+    const productData: Record<string, unknown> = {
       name: trimmedName || '',
       slug: trimmedSlug,
       description: form.description.trim() || null,
@@ -177,6 +237,9 @@ export function ProductForm({ product }: ProductFormProps) {
       is_featured: form.is_featured,
       is_available: form.is_available,
       display_order: parseInt(form.display_order) || 0,
+    }
+    if (subcategoriesSupported || form.subcategory_id) {
+      productData.subcategory_id = form.subcategory_id || null
     }
 
     let productId = product?.id
@@ -282,16 +345,32 @@ export function ProductForm({ product }: ProductFormProps) {
           />
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           <div>
             <label className="admin-label">Category</label>
             <select
               value={form.category_id || ''}
-              onChange={e => setForm(f => ({ ...f, category_id: e.target.value }))}
+              onChange={e => setForm(f => ({ ...f, category_id: e.target.value, subcategory_id: '' }))}
               className="admin-input"
             >
               <option value="">Select category</option>
               {categories.map(cat => <option key={cat.id} value={cat.id}>{cat.name}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="admin-label">Subcategory (Optional)</label>
+            <select
+              value={form.subcategory_id || ''}
+              onChange={e => setForm(f => ({ ...f, subcategory_id: e.target.value }))}
+              disabled={!form.category_id || subcategories.length === 0}
+              className="admin-input disabled:opacity-60"
+            >
+              <option value="">
+                {subcategories.length === 0 ? 'No subcategories' : 'All / Unassigned'}
+              </option>
+              {subcategories.map(sub => (
+                <option key={sub.id} value={sub.id}>{sub.name}</option>
+              ))}
             </select>
           </div>
           <div>

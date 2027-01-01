@@ -8,6 +8,7 @@ interface ProductCardProps {
   product: Product
   whatsapp?: string
   onOpenLightbox?: () => void
+  dark?: boolean
 }
 
 export function buildProductWhatsAppUrl(whatsapp: string, product: Product, imageUrl?: string): string {
@@ -29,7 +30,7 @@ export function buildProductWhatsAppUrl(whatsapp: string, product: Product, imag
   return `https://wa.me/${number}?text=${encodeURIComponent(parts.join('\n'))}`
 }
 
-export function ProductCard({ product, whatsapp = '919876543210', onOpenLightbox }: ProductCardProps) {
+export function ProductCard({ product, whatsapp = '919876543210', onOpenLightbox, dark = false }: ProductCardProps) {
   const primaryImage = product.product_images?.find(img => img.is_primary) || product.product_images?.[0]
   const cleanName = product.name?.trim() || ''
   const categoryName =
@@ -65,9 +66,11 @@ export function ProductCard({ product, whatsapp = '919876543210', onOpenLightbox
       role={primaryImage && onOpenLightbox ? 'button' : undefined}
       tabIndex={primaryImage && onOpenLightbox ? 0 : undefined}
       aria-label={primaryImage && onOpenLightbox ? `View ${altText} in full screen` : undefined}
-      className={`group relative aspect-[4/5] w-full rounded-sm overflow-hidden bg-[#EFEAE2] border border-stone-300 shadow-md shadow-[#14110E]/10 card-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C59B5F] ${
-        primaryImage && onOpenLightbox ? 'cursor-zoom-in' : ''
-      }`}
+      className={`group relative aspect-[4/5] w-full overflow-hidden card-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C59B5F] ${
+        dark
+          ? 'rounded-sm bg-[#14110E] border border-[#241F1A] shadow-lg shadow-black/40'
+          : 'rounded-sm bg-[#EFEAE2] border border-stone-300 shadow-md shadow-[#14110E]/10'
+      } ${primaryImage && onOpenLightbox ? 'cursor-zoom-in' : ''}`}
     >
       {primaryImage ? (
         <Image

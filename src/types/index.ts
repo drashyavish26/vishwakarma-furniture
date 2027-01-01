@@ -15,6 +15,16 @@ export interface Category {
   created_at: string
 }
 
+export interface Subcategory {
+  id: string
+  category_id: string
+  name: string
+  slug: string
+  image_url?: string | null
+  sort_order: number
+  created_at: string
+}
+
 export interface ProductImage {
   id: string
   product_id: string
@@ -29,6 +39,7 @@ export interface Product {
   slug: string
   description: string | null
   category_id: string | null
+  subcategory_id?: string | null
   price: number | null
   material: string | null
   sizes: string[]
@@ -39,6 +50,7 @@ export interface Product {
   display_order: number
   created_at: string
   category?: Category | null
+  subcategory?: Subcategory | null
   product_images?: ProductImage[]
 }
 
