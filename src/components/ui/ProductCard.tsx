@@ -1,70 +1,120 @@
+'use client'
 import Image from 'next/image'
-import Link from 'next/link'
 import { Product } from '@/types'
 import { formatPrice } from '@/lib/utils'
-import { WhatsAppButton } from './WhatsAppButton'
-import { ExternalLink, Wrench } from 'lucide-react'
+import { MessageCircle } from 'lucide-react'
 
 interface ProductCardProps {
   product: Product
   whatsapp?: string
+  onOpenLightbox?: () => void
 }
 
-export function ProductCard({ product, whatsapp = '919876543210' }: ProductCardProps) {
+export function buildProductWhatsAppUrl(whatsapp: string, product: Product, imageUrl?: string): string {
+  const number = whatsapp.replace(/\D/g, '')
+  const cleanName = product.name?.trim()
+  const catName =
+    product.category && typeof product.category === 'object'
+      ? product.category.name
+      : undefined
+
+  const itemLabel = cleanName || catName || 'this furniture piece'
+  const parts = [`Hello, I am interested in ${itemLabel}. Please share more details and pricing.`]
+  if (cleanName && catName) {
+    parts.push(`Category: ${catName}`)
+  }
+  if (imageUrl) {
+    parts.push(`Photo: ${imageUrl}`)
+  }
+  return `https://wa.me/${number}?text=${encodeURIComponent(parts.join('\n'))}`
+}
+
+export function ProductCard({ product, whatsapp = '919876543210', onOpenLightbox }: ProductCardProps) {
   const primaryImage = product.product_images?.find(img => img.is_primary) || product.product_images?.[0]
+  const cleanName = product.name?.trim() || ''
+  const categoryName =
+    product.category && typeof product.category === 'object'
+      ? product.category.name
+      : typeof product.category === 'string'
+        ? product.category
+        : ''
+
+  const cleanWhatsApp = whatsapp.replace(/\D/g, '')
+  const hasValidWhatsApp = cleanWhatsApp.length >= 10
+  const whatsappUrl = hasValidWhatsApp
+    ? buildProductWhatsAppUrl(whatsapp, product, primaryImage?.image_url)
+    : '/contact'
+
+  const priceLabel = product.price ? formatPrice(product.price) : 'Price on Request'
+  const subtitleParts = [categoryName, priceLabel].filter(Boolean)
+  const altText = cleanName || categoryName || 'Handcrafted furniture photo'
 
   return (
-    <div className="group bg-white rounded-sm overflow-hidden card-hover shadow-sm border border-cream-secondary">
-      <div className="relative aspect-[4/3] bg-cream-secondary overflow-hidden">
-        {primaryImage ? (
-          <Image
-            src={primaryImage.image_url}
-            alt={product.name}
-            fill
-            className="object-cover group-hover:scale-105 transition-transform duration-500"
-            sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-          />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center bg-cream-secondary">
-            <span className="text-teak/40 text-sm font-serif italic">No image</span>
-          </div>
-        )}
-        {product.category && (
-          <span className="absolute top-3 left-3 bg-espresso/80 text-cream text-xs px-2 py-1 rounded-sm backdrop-blur-sm">
-            {typeof product.category === 'object' ? product.category.name : product.category}
-          </span>
-        )}
-        {product.customization_available && (
-          <span className="absolute top-3 right-3 bg-champagne text-espresso text-xs px-2 py-1 rounded-sm flex items-center gap-1">
-            <Wrench className="w-3 h-3" /> Custom
-          </span>
-        )}
-      </div>
-      <div className="p-4">
-        <h3 className="font-serif text-lg text-espresso mb-1 line-clamp-2 group-hover:text-teak transition-colors">
-          {product.name}
-        </h3>
-        {product.description && (
-          <p className="text-espresso/60 text-sm mb-3 line-clamp-2 font-sans">{product.description}</p>
-        )}
-        {product.material && (
-          <p className="text-teak text-xs font-medium mb-3">Material: {product.material}</p>
-        )}
-        <div className="flex items-center justify-between mb-3">
-          <span className="font-serif text-champagne-dark font-semibold text-lg">
-            {formatPrice(product.price)}
-          </span>
+    <article
+      onClick={() => {
+        if (primaryImage && onOpenLightbox) {
+          onOpenLightbox()
+        }
+      }}
+      onKeyDown={e => {
+        if ((e.key === 'Enter' || e.key === ' ') && primaryImage && onOpenLightbox) {
+          e.preventDefault()
+          onOpenLightbox()
+        }
+      }}
+      role={primaryImage && onOpenLightbox ? 'button' : undefined}
+      tabIndex={primaryImage && onOpenLightbox ? 0 : undefined}
+      aria-label={primaryImage && onOpenLightbox ? `View ${altText} in full screen` : undefined}
+      className={`group relative aspect-[4/5] w-full rounded-sm overflow-hidden bg-[#EFEAE2] border border-stone-300 shadow-md shadow-[#14110E]/10 card-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C59B5F] ${
+        primaryImage && onOpenLightbox ? 'cursor-zoom-in' : ''
+      }`}
+    >
+      {primaryImage ? (
+        <Image
+          src={primaryImage.image_url}
+          alt={altText}
+          fill
+          className="object-cover w-full h-full group-hover:scale-[1.03] transition-transform duration-300 ease-out"
+          sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+        />
+      ) : (
+        <div className="w-full h-full flex items-center justify-center bg-[#EFEAE2]">
+          <span className="text-stone-600 text-xs font-serif italic">Image Coming Soon</span>
         </div>
-        <div className="flex gap-2 flex-wrap">
-          <Link
-            href={`/products/${product.slug}`}
-            className="btn-secondary text-xs px-3 py-2 flex-1 justify-center"
-          >
-            <ExternalLink className="w-3.5 h-3.5" /> View Details
-          </Link>
-          <WhatsAppButton whatsapp={whatsapp} productName={product.name} className="flex-1 justify-center" />
+      )}
+
+      {/* Soft dark bottom gradient for crisp compact label & WhatsApp button */}
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#14110E]/85 via-[#14110E]/15 to-transparent" />
+
+      {/* Compact 0.6x overlay text at bottom-left */}
+      {(cleanName || subtitleParts.length > 0) && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 p-2.5 sm:p-3 pr-14 z-10">
+          {cleanName && (
+            <p className="text-[10px] sm:text-[11px] font-medium text-[#F7F4EF] leading-tight truncate">
+              {cleanName}
+            </p>
+          )}
+          {subtitleParts.length > 0 && (
+            <p className="text-[10px] sm:text-[11px] font-normal text-stone-200 leading-tight truncate tabular-slashed mt-0.5">
+              {subtitleParts.join(' · ')}
+            </p>
+          )}
         </div>
-      </div>
-    </div>
+      )}
+
+      {/* Circular WhatsApp Enquiry Icon Button (bottom-right) */}
+      <a
+        href={whatsappUrl}
+        target={hasValidWhatsApp ? '_blank' : undefined}
+        rel={hasValidWhatsApp ? 'noopener noreferrer' : undefined}
+        onClick={e => e.stopPropagation()}
+        onKeyDown={e => e.stopPropagation()}
+        aria-label={`Enquire about ${altText} on WhatsApp`}
+        title="Enquire on WhatsApp"
+        className="absolute bottom-2.5 right-2.5 z-20 w-9 h-9 rounded-full inline-flex items-center justify-center bg-[#1E6B43] hover:bg-[#175535] text-[#F7F4EF] border border-[#C59B5F]/45 shadow-md shadow-[#14110E]/30 transition-all duration-300 ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C59B5F]"
+      >
+        <MessageCircle className="w-4 h-4" />
+      </a>
+    </article>
   )
 }

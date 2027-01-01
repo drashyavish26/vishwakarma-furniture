@@ -1,15 +1,15 @@
 'use client'
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { Category, ProductImage } from '@/types'
 import { slugify } from '@/lib/utils'
 import { Toast, useToast } from './Toast'
-import { Upload, X, Star } from 'lucide-react'
+import { Upload, X, Star, AlertCircle } from 'lucide-react'
 
 interface ProductFormData {
   id?: string
-  name: string
+  name: string | null
   slug: string
   description: string | null
   category_id: string | null
@@ -28,6 +28,17 @@ interface ProductFormProps {
   product?: ProductFormData
 }
 
+function formatProductError(message: string): string {
+  const lower = message.toLowerCase()
+  if (lower.includes('duplicate key') || lower.includes('unique constraint') || lower.includes('products_slug_key')) {
+    return 'A product with this URL slug already exists. Change the URL Slug field to a unique value (for example, add "-2" or the finish name).'
+  }
+  if (lower.includes('permission denied') || lower.includes('row-level security')) {
+    return 'Permission denied while saving. Please make sure you are signed in as the store owner.'
+  }
+  return message
+}
+
 export function ProductForm({ product }: ProductFormProps) {
   const router = useRouter()
   const supabase = createClient()
@@ -37,6 +48,8 @@ export function ProductForm({ product }: ProductFormProps) {
   const [loading, setLoading] = useState(false)
   const [images, setImages] = useState<ProductImage[]>(product?.product_images || [])
   const [uploadingImages, setUploadingImages] = useState(false)
+  const [formError, setFormError] = useState<string | null>(null)
+  const [uploadError, setUploadError] = useState<string | null>(null)
 
   const [form, setForm] = useState({
     name: product?.name || '',
@@ -56,29 +69,46 @@ export function ProductForm({ product }: ProductFormProps) {
   useEffect(() => {
     async function fetchCategories() {
       const client = createClient()
-      const { data } = await client.from('categories').select('*').order('display_order')
+      const { data, error } = await client.from('categories').select('*').order('display_order')
+      if (error) {
+        setFormError('Could not load product categories from the database. Refresh the page and try again.')
+        return
+      }
       setCategories(data || [])
     }
     fetchCategories()
   }, [])
 
   const handleNameChange = (name: string) => {
+    setFormError(null)
     setForm(f => ({ ...f, name, slug: product ? f.slug : slugify(name) }))
   }
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || [])
     if (!files.length) return
+    setUploadError(null)
     setUploadingImages(true)
 
+    const errors: string[] = []
+    let uploadedCount = 0
+
     for (const file of files) {
-      if (file.size > 5 * 1024 * 1024) { show('File too large (max 5MB)', 'error'); continue }
-      if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-        show('Only JPG, PNG, WebP allowed', 'error'); continue
+      if (file.size > 50 * 1024 * 1024) {
+        const sizeMb = (file.size / (1024 * 1024)).toFixed(1)
+        errors.push(`"${file.name}" is ${sizeMb} MB (maximum allowed is 50 MB). Resize or compress the photo first.`)
+        continue
+      }
+      if (file.type && !file.type.startsWith('image/')) {
+        errors.push(`"${file.name}" has unsupported format "${file.type}". Use JPG, PNG, or WebP images.`)
+        continue
       }
       const fileName = `${Date.now()}-${file.name.replace(/\s+/g, '-')}`
       const { data, error } = await supabase.storage.from('product-images').upload(fileName, file)
-      if (error) { show(`Upload failed: ${error.message}`, 'error'); continue }
+      if (error) {
+        errors.push(`Could not upload "${file.name}": ${error.message}. Ensure the "product-images" storage bucket exists and is accessible.`)
+        continue
+      }
       const { data: { publicUrl } } = supabase.storage.from('product-images').getPublicUrl(data.path)
       setImages(prev => [
         ...prev,
@@ -90,9 +120,18 @@ export function ProductForm({ product }: ProductFormProps) {
           display_order: prev.length,
         },
       ])
+      uploadedCount++
     }
+
     setUploadingImages(false)
-    show('Images uploaded successfully')
+    e.target.value = ''
+
+    if (errors.length > 0) {
+      setUploadError(errors.join(' '))
+      show(errors[0], 'error')
+    } else if (uploadedCount > 0) {
+      show(`${uploadedCount} image${uploadedCount > 1 ? 's' : ''} uploaded successfully`)
+    }
   }
 
   const removeImage = (idx: number) => {
@@ -111,15 +150,27 @@ export function ProductForm({ product }: ProductFormProps) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    setFormError(null)
+
+    const trimmedName = form.name.trim()
+    const selectedCategory = categories.find(c => c.id === form.category_id)
+    const fallbackSlug = `${selectedCategory?.slug || 'item'}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+    const trimmedSlug = slugify(form.slug.trim()) || slugify(trimmedName) || fallbackSlug
+
+    if (form.price && (Number.isNaN(Number(form.price)) || parseFloat(form.price) < 0)) {
+      setFormError('Price must be a valid positive number (or leave blank for "Price on Request").')
+      return
+    }
+
     setLoading(true)
 
     const productData = {
-      name: form.name,
-      slug: form.slug,
-      description: form.description || null,
+      name: trimmedName || '',
+      slug: trimmedSlug,
+      description: form.description.trim() || null,
       category_id: form.category_id || null,
       price: form.price ? parseFloat(form.price) : null,
-      material: form.material || null,
+      material: form.material.trim() || null,
       sizes: form.sizes ? form.sizes.split(',').map(s => s.trim()).filter(Boolean) : [],
       colors: form.colors ? form.colors.split(',').map(c => c.trim()).filter(Boolean) : [],
       customization_available: form.customization_available,
@@ -131,17 +182,36 @@ export function ProductForm({ product }: ProductFormProps) {
     let productId = product?.id
     if (product?.id) {
       const { error } = await supabase.from('products').update(productData).eq('id', product.id)
-      if (error) { show(error.message, 'error'); setLoading(false); return }
+      if (error) {
+        const msg = formatProductError(error.message)
+        setFormError(msg)
+        show(msg, 'error')
+        setLoading(false)
+        return
+      }
     } else {
       const { data, error } = await supabase.from('products').insert(productData).select().single()
-      if (error) { show(error.message, 'error'); setLoading(false); return }
+      if (error) {
+        const msg = formatProductError(error.message)
+        setFormError(msg)
+        show(msg, 'error')
+        setLoading(false)
+        return
+      }
       productId = data.id
     }
 
     if (productId) {
-      await supabase.from('product_images').delete().eq('product_id', productId)
+      const { error: deleteErr } = await supabase.from('product_images').delete().eq('product_id', productId)
+      if (deleteErr) {
+        const msg = `Product saved, but updating gallery images failed: ${deleteErr.message}`
+        setFormError(msg)
+        show(msg, 'error')
+        setLoading(false)
+        return
+      }
       if (images.length > 0) {
-        await supabase.from('product_images').insert(
+        const { error: insertErr } = await supabase.from('product_images').insert(
           images.map((img, idx) => ({
             product_id: productId,
             image_url: img.image_url,
@@ -149,6 +219,13 @@ export function ProductForm({ product }: ProductFormProps) {
             display_order: idx,
           }))
         )
+        if (insertErr) {
+          const msg = `Product saved, but attaching uploaded images failed: ${insertErr.message}`
+          setFormError(msg)
+          show(msg, 'error')
+          setLoading(false)
+          return
+        }
       }
     }
 
@@ -159,26 +236,37 @@ export function ProductForm({ product }: ProductFormProps) {
   return (
     <div>
       {toast && <Toast {...toast} onClose={hide} />}
-      <form onSubmit={handleSubmit} className="max-w-4xl space-y-6">
+      <form onSubmit={handleSubmit} noValidate className="max-w-4xl space-y-6">
+        {formError && (
+          <div
+            role="alert"
+            className="flex items-start gap-2.5 bg-red-50 border border-red-300 text-red-800 px-4 py-3 rounded-sm text-sm leading-relaxed"
+          >
+            <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" />
+            <span>{formError}</span>
+          </div>
+        )}
+
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div>
-            <label className="admin-label">Product Name *</label>
+            <label className="admin-label">Product Name (Optional)</label>
             <input
-              required
               value={form.name}
               onChange={e => handleNameChange(e.target.value)}
               className="admin-input"
-              placeholder="e.g. Royal Sagwan Double Bed"
+              placeholder="Optional — leave blank for photo-only listing"
             />
           </div>
           <div>
-            <label className="admin-label">URL Slug *</label>
+            <label className="admin-label">URL Slug (Auto-generated if blank)</label>
             <input
-              required
               value={form.slug}
-              onChange={e => setForm(f => ({ ...f, slug: e.target.value }))}
+              onChange={e => {
+                setFormError(null)
+                setForm(f => ({ ...f, slug: e.target.value }))
+              }}
               className="admin-input"
-              placeholder="auto-generated from name"
+              placeholder="auto-generated from name or category"
             />
           </div>
         </div>
@@ -212,7 +300,7 @@ export function ProductForm({ product }: ProductFormProps) {
               type="number"
               value={form.price}
               onChange={e => setForm(f => ({ ...f, price: e.target.value }))}
-              className="admin-input"
+              className="admin-input tabular-slashed"
               placeholder="e.g. 25000"
               min="0"
             />
@@ -256,7 +344,7 @@ export function ProductForm({ product }: ProductFormProps) {
               type="number"
               value={form.display_order}
               onChange={e => setForm(f => ({ ...f, display_order: e.target.value }))}
-              className="admin-input"
+              className="admin-input tabular-slashed"
               min="0"
             />
           </div>
@@ -265,37 +353,37 @@ export function ProductForm({ product }: ProductFormProps) {
               type="checkbox"
               checked={form.customization_available}
               onChange={e => setForm(f => ({ ...f, customization_available: e.target.checked }))}
-              className="w-4 h-4 accent-champagne"
+              className="w-4 h-4 accent-[#C59B5F]"
             />
-            <span className="text-sm text-espresso">Customizable</span>
+            <span className="text-sm text-[#14110E]">Customizable</span>
           </label>
           <label className="flex items-center gap-2 cursor-pointer pb-2">
             <input
               type="checkbox"
               checked={form.is_featured}
               onChange={e => setForm(f => ({ ...f, is_featured: e.target.checked }))}
-              className="w-4 h-4 accent-champagne"
+              className="w-4 h-4 accent-[#C59B5F]"
             />
-            <span className="text-sm text-espresso">Featured</span>
+            <span className="text-sm text-[#14110E]">Featured</span>
           </label>
           <label className="flex items-center gap-2 cursor-pointer pb-2">
             <input
               type="checkbox"
               checked={form.is_available}
               onChange={e => setForm(f => ({ ...f, is_available: e.target.checked }))}
-              className="w-4 h-4 accent-champagne"
+              className="w-4 h-4 accent-[#C59B5F]"
             />
-            <span className="text-sm text-espresso">Available</span>
+            <span className="text-sm text-[#14110E]">Available</span>
           </label>
         </div>
 
         {/* Image Uploader */}
         <div>
           <label className="admin-label mb-2">Product Images</label>
-          <label className="border-2 border-dashed border-cream-secondary rounded-sm p-6 flex flex-col items-center gap-2 cursor-pointer hover:border-champagne transition-colors">
-            <Upload className="w-8 h-8 text-espresso/30" />
-            <p className="text-sm text-espresso/50 text-center">
-              Click to upload images (JPG, PNG, WebP — max 5MB each)
+          <label className="border-2 border-dashed border-stone-300 rounded-sm p-6 flex flex-col items-center gap-2 cursor-pointer hover:border-[#A8824A] transition-colors bg-white">
+            <Upload className="w-8 h-8 text-stone-500" />
+            <p className="text-sm text-stone-600 text-center">
+              Click to upload images (JPG, PNG, WebP — max 50MB each)
             </p>
             <input
               type="file"
@@ -306,35 +394,46 @@ export function ProductForm({ product }: ProductFormProps) {
               disabled={uploadingImages}
             />
             {uploadingImages && (
-              <p className="text-champagne text-sm animate-pulse">Uploading...</p>
+              <p className="text-[#8B6730] text-sm font-medium">Uploading images...</p>
             )}
           </label>
+
+          {uploadError && (
+            <div
+              role="alert"
+              className="mt-3 flex items-start gap-2.5 bg-red-50 border border-red-300 text-red-800 px-4 py-3 rounded-sm text-sm leading-relaxed"
+            >
+              <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" />
+              <span>{uploadError}</span>
+            </div>
+          )}
 
           {images.length > 0 && (
             <div className="grid grid-cols-3 md:grid-cols-6 gap-3 mt-4">
               {images.map((img, idx) => (
                 <div key={idx} className="relative group">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={img.image_url} alt="" className="w-full aspect-square object-cover rounded-sm" />
-                  <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity rounded-sm flex items-center justify-center gap-1">
+                  <img src={img.image_url} alt="" className="w-full aspect-square object-cover rounded-sm border border-stone-300" />
+                  <div className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity duration-300 ease-out rounded-sm flex items-center justify-center gap-1">
                     <button
                       type="button"
                       onClick={() => setPrimary(idx)}
                       title="Set as primary"
-                      className={`p-1.5 rounded-full ${img.is_primary ? 'bg-champagne' : 'bg-white/80'}`}
+                      className={`p-1.5 rounded-full ${img.is_primary ? 'bg-[#C59B5F]' : 'bg-white/90'}`}
                     >
-                      <Star className="w-3 h-3 text-espresso" fill={img.is_primary ? 'currentColor' : 'none'} />
+                      <Star className="w-3 h-3 text-[#14110E]" fill={img.is_primary ? 'currentColor' : 'none'} />
                     </button>
                     <button
                       type="button"
                       onClick={() => removeImage(idx)}
-                      className="p-1.5 bg-red-500 rounded-full"
+                      aria-label="Remove image"
+                      className="p-1.5 bg-red-600 rounded-full"
                     >
                       <X className="w-3 h-3 text-white" />
                     </button>
                   </div>
                   {img.is_primary && (
-                    <span className="absolute top-1 left-1 bg-champagne text-espresso text-xs px-1 rounded-sm leading-5">
+                    <span className="absolute top-1 left-1 bg-[#C59B5F] text-[#14110E] text-xs font-semibold px-1.5 rounded-sm leading-5">
                       Primary
                     </span>
                   )}
@@ -344,14 +443,14 @@ export function ProductForm({ product }: ProductFormProps) {
           )}
         </div>
 
-        <div className="flex gap-3 pt-4 border-t border-cream-secondary">
-          <button type="submit" disabled={loading} className="btn-primary">
+        <div className="flex gap-3 pt-4 border-t border-stone-300">
+          <button type="submit" disabled={loading || uploadingImages} className="btn-primary whitespace-nowrap disabled:opacity-60">
             {loading ? 'Saving...' : product ? 'Update Product' : 'Create Product'}
           </button>
           <button
             type="button"
             onClick={() => router.push('/admin/products')}
-            className="btn-secondary"
+            className="btn-secondary whitespace-nowrap"
           >
             Cancel
           </button>

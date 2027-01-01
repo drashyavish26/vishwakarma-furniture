@@ -26,93 +26,135 @@ export function Navbar({ businessName, whatsapp }: NavbarProps) {
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 20)
-    window.addEventListener('scroll', handleScroll)
+    window.addEventListener('scroll', handleScroll, { passive: true })
     return () => window.removeEventListener('scroll', handleScroll)
   }, [])
 
   const number = whatsapp.replace(/\D/g, '')
-  const whatsappUrl = `https://wa.me/${number}?text=${encodeURIComponent('Hello, I would like to know more about your furniture collection.')}`
+  const hasValidWhatsApp = number.length >= 10
+  const whatsappUrl = hasValidWhatsApp
+    ? `https://wa.me/${number}?text=${encodeURIComponent(`Hello, I would like to know more about ${businessName}'s furniture collection.`)}`
+    : '/contact'
 
   return (
-    <nav
+    <header
       className={cn(
-        'fixed top-0 left-0 right-0 z-50 transition-all duration-300',
+        'fixed top-0 left-0 right-0 z-50 border-b transition-all duration-300 ease-out',
         scrolled
-          ? 'bg-cream/95 backdrop-blur-md shadow-sm border-b border-cream-secondary'
-          : 'bg-cream/90 backdrop-blur-sm'
+          ? 'bg-[#F7F4EF]/95 backdrop-blur-md border-stone-300 shadow-md shadow-[#14110E]/10'
+          : 'bg-[#F7F4EF]/95 backdrop-blur-sm border-stone-200'
       )}
     >
-      <div className="section-container">
-        <div className="flex items-center justify-between h-16 md:h-20">
-          <Link href="/" className="flex flex-col leading-tight">
-            <span className="font-serif text-lg md:text-xl font-bold text-espresso">Shree Vishwakarma</span>
-            <span className="text-xs text-teak tracking-widest uppercase">Furniture &amp; Mattress</span>
+      <nav aria-label="Primary Navigation" className="section-container">
+        <div className="flex items-center justify-between h-16 md:h-20 gap-4">
+          <Link
+            href="/"
+            className="flex flex-col leading-tight min-w-0 rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C59B5F]"
+          >
+            <span className="font-serif text-base sm:text-lg md:text-xl font-bold text-[#14110E] whitespace-nowrap">
+              Shree Vishwakarma
+            </span>
+            <span className="text-[11px] sm:text-xs font-medium text-[#8B6730] tracking-wider uppercase whitespace-nowrap">
+              Furniture &amp; Mattress
+            </span>
           </Link>
 
           <div className="hidden lg:flex items-center gap-6">
-            {NAV_LINKS.map(link => (
-              <Link
-                key={link.href}
-                href={link.href}
-                className={cn(
-                  'text-sm font-medium transition-colors hover:text-teak',
-                  pathname === link.href
-                    ? 'text-teak border-b-2 border-champagne pb-0.5'
-                    : 'text-espresso'
-                )}
-              >
-                {link.label}
-              </Link>
-            ))}
+            {NAV_LINKS.map(link => {
+              const active = pathname === link.href || (link.href !== '/' && pathname.startsWith(link.href))
+              return (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  className={cn(
+                    'text-sm font-medium whitespace-nowrap py-1 border-b-2 transition-all duration-300 ease-out',
+                    active
+                      ? 'text-[#8B6730] border-[#C59B5F]'
+                      : 'text-[#14110E] border-transparent hover:text-[#8B6730]'
+                  )}
+                >
+                  {link.label}
+                </Link>
+              )
+            })}
           </div>
 
-          <div className="hidden md:flex items-center gap-3">
-            <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className="btn-whatsapp">
-              <MessageCircle className="w-4 h-4" />
-              <span className="hidden lg:inline">WhatsApp Inquiry</span>
-              <span className="lg:hidden">Inquiry</span>
-            </a>
+          <div className="hidden md:flex items-center gap-3 flex-shrink-0">
+            {hasValidWhatsApp ? (
+              <a
+                href={whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-whatsapp text-xs sm:text-sm px-4 py-2 whitespace-nowrap"
+              >
+                <MessageCircle className="w-4 h-4 flex-shrink-0" />
+                <span className="hidden lg:inline">WhatsApp Inquiry</span>
+                <span className="lg:hidden">Inquiry</span>
+              </a>
+            ) : (
+              <Link href="/contact" className="btn-primary text-xs sm:text-sm px-4 py-2 whitespace-nowrap">
+                Contact Us
+              </Link>
+            )}
           </div>
 
           <button
-            className="lg:hidden p-2 text-espresso"
+            type="button"
+            className="lg:hidden p-2 rounded-sm border border-stone-300 text-[#14110E] hover:bg-stone-200/70 transition-all duration-300 ease-out flex-shrink-0"
             onClick={() => setIsOpen(!isOpen)}
-            aria-label="Toggle menu"
+            aria-label={isOpen ? 'Close menu' : 'Open menu'}
+            aria-expanded={isOpen}
           >
-            {isOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+            {isOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
         </div>
-      </div>
+      </nav>
 
       {isOpen && (
-        <div className="lg:hidden bg-cream border-t border-cream-secondary">
+        <div className="lg:hidden bg-[#F7F4EF] border-t border-stone-200 shadow-lg shadow-[#14110E]/15 transition-all duration-300 ease-out">
           <div className="section-container py-4 space-y-1">
-            {NAV_LINKS.map(link => (
-              <Link
-                key={link.href}
-                href={link.href}
-                onClick={() => setIsOpen(false)}
-                className={cn(
-                  'block px-3 py-2.5 rounded-sm text-sm font-medium transition-colors',
-                  pathname === link.href
-                    ? 'bg-cream-secondary text-teak'
-                    : 'text-espresso hover:bg-cream-secondary'
-                )}
-              >
-                {link.label}
-              </Link>
-            ))}
-            <a
-              href={whatsappUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn-whatsapp w-full justify-center mt-3"
-            >
-              <MessageCircle className="w-4 h-4" /> WhatsApp Inquiry
-            </a>
+            {NAV_LINKS.map(link => {
+              const active = pathname === link.href || (link.href !== '/' && pathname.startsWith(link.href))
+              return (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  onClick={() => setIsOpen(false)}
+                  className={cn(
+                    'block px-3.5 py-2.5 rounded-sm text-sm font-medium whitespace-nowrap transition-all duration-300 ease-out',
+                    active
+                      ? 'bg-[#EFEAE2] text-[#8B6730] border border-stone-300'
+                      : 'text-[#14110E] hover:bg-[#EFEAE2]'
+                  )}
+                >
+                  {link.label}
+                </Link>
+              )
+            })}
+            <div className="pt-2">
+              {hasValidWhatsApp ? (
+                <a
+                  href={whatsappUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setIsOpen(false)}
+                  className="btn-whatsapp w-full justify-center whitespace-nowrap"
+                >
+                  <MessageCircle className="w-4 h-4 flex-shrink-0" /> WhatsApp Inquiry
+                </a>
+              ) : (
+                <Link
+                  href="/contact"
+                  onClick={() => setIsOpen(false)}
+                  className="btn-primary w-full justify-center whitespace-nowrap"
+                >
+                  Contact Us
+                </Link>
+              )}
+            </div>
           </div>
         </div>
       )}
-    </nav>
+    </header>
   )
 }

@@ -60,12 +60,14 @@ export default function AdminProjectsPage() {
       image_url: editing.image_url || null,
       category: editing.category || null,
     }
-    if (editing.id) {
-      await supabase.from('projects').update(payload).eq('id', editing.id)
-    } else {
-      await supabase.from('projects').insert(payload)
-    }
+    const { error } = editing.id
+      ? await supabase.from('projects').update(payload).eq('id', editing.id)
+      : await supabase.from('projects').insert(payload)
     setSaving(false)
+    if (error) {
+      show(error.message, 'error')
+      return
+    }
     setEditing(null)
     fetchProjects()
     show(editing.id ? 'Project updated!' : 'Project added!')
@@ -75,9 +77,13 @@ export default function AdminProjectsPage() {
     if (!deleteId) return
     setDeleting(true)
     const supabase = createClient()
-    await supabase.from('projects').delete().eq('id', deleteId)
+    const { error } = await supabase.from('projects').delete().eq('id', deleteId)
     setDeleting(false)
     setDeleteId(null)
+    if (error) {
+      show(error.message, 'error')
+      return
+    }
     fetchProjects()
     show('Project deleted')
   }

@@ -14,19 +14,22 @@ export default function ResetPasswordPage() {
   const router = useRouter()
 
   useEffect(() => {
-    // Check if user has an active session from the reset link
+    let active = true
+    let unsubscribe: (() => void) | undefined
     const supabase = createClient()
     supabase.auth.getSession().then(({ data: { session } }) => {
-      if (!session) {
-        // Wait briefly for auth state change if link just redirected with token
-        const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
-          if (event === 'PASSWORD_RECOVERY') {
-            setError(null)
-          }
-        })
-        return () => subscription.unsubscribe()
-      }
+      if (!active || session) return
+      const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+        if (event === 'PASSWORD_RECOVERY') {
+          setError(null)
+        }
+      })
+      unsubscribe = () => subscription.unsubscribe()
     })
+    return () => {
+      active = false
+      unsubscribe?.()
+    }
   }, [])
 
   const handleReset = async (e: React.FormEvent) => {

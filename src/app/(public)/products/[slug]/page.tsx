@@ -12,13 +12,20 @@ interface PageProps {
 
 export async function generateMetadata({ params }: PageProps) {
   const product = await getProductBySlug(params.slug)
-  return { title: product ? product.name : 'Product Not Found' }
+  if (!product) return { title: 'Product Not Found' }
+  const categoryName =
+    product.category && typeof product.category === 'object' ? product.category.name : undefined
+  return { title: product.name?.trim() || categoryName || 'Furniture Collection' }
 }
 
 export default async function ProductPage({ params }: PageProps) {
   const { slug } = params
   const [product, settings] = await Promise.all([getProductBySlug(slug), getSiteSettings()])
   if (!product) notFound()
+
+  const categoryName =
+    product.category && typeof product.category === 'object' ? product.category.name : ''
+  const displayTitle = product.name?.trim() || categoryName || 'Handcrafted Furniture Piece'
 
   const images = [...(product.product_images || [])].sort((a, b) => {
     if (a.is_primary) return -1
@@ -27,76 +34,100 @@ export default async function ProductPage({ params }: PageProps) {
   })
 
   return (
-    <div className="bg-cream min-h-screen">
+    <div className="bg-[#F7F4EF] min-h-screen">
       <div className="section-container py-8 md:py-12">
-        <Link href="/products" className="inline-flex items-center gap-2 text-teak hover:text-champagne transition-colors mb-6 text-sm">
-          <ArrowLeft className="w-4 h-4" /> Back to Products
+        <Link
+          href="/products"
+          className="inline-flex items-center gap-2 text-[#8B6730] hover:text-[#14110E] transition-colors duration-300 ease-out mb-6 text-sm font-medium whitespace-nowrap"
+        >
+          <ArrowLeft className="w-4 h-4 flex-shrink-0" />
+          <span>Back to Products</span>
         </Link>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-16">
-          <ProductGallery images={images} productName={product.name} />
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-14 items-start">
+          <ProductGallery images={images} productName={displayTitle} />
 
           <div>
             {product.category && typeof product.category === 'object' && (
               <Link
                 href={`/categories/${product.category.slug}`}
-                className="text-teak text-sm hover:text-champagne transition-colors"
+                className="inline-block text-[#8B6730] text-xs font-semibold uppercase tracking-widest hover:text-[#14110E] transition-colors duration-300 ease-out"
               >
                 {product.category.name}
               </Link>
             )}
-            <h1 className="font-serif text-3xl md:text-4xl text-espresso mt-2 mb-4">{product.name}</h1>
+            <h1 className="font-serif text-3xl md:text-4xl text-[#14110E] mt-2 mb-4 leading-tight">
+              {displayTitle}
+            </h1>
 
             {product.price ? (
-              <p className="font-serif text-2xl text-champagne-dark font-semibold mb-6">{formatPrice(product.price)}</p>
+              <p className="font-serif text-2xl md:text-3xl text-[#8B6730] font-semibold mb-6 tabular-slashed">
+                {formatPrice(product.price)}
+              </p>
             ) : (
-              <p className="text-teak text-lg font-medium mb-6">Price on Request — Contact us for details</p>
+              <p className="text-[#8B6730] text-base sm:text-lg font-medium mb-6">
+                Price on Request — Contact us for dimensions &amp; quote
+              </p>
             )}
 
             {product.description && (
-              <p className="text-espresso/70 leading-relaxed mb-6">{product.description}</p>
+              <p className="text-stone-700 text-sm sm:text-base leading-relaxed mb-8">
+                {product.description}
+              </p>
             )}
 
-            <div className="space-y-4 mb-8">
+            <div className="space-y-3.5 mb-8">
               {product.material && (
-                <div className="flex items-start gap-3 p-3 bg-cream-secondary rounded-sm">
-                  <Package className="w-5 h-5 text-champagne mt-0.5" />
+                <div className="flex items-start gap-3 p-4 bg-[#EFEAE2] border border-stone-300 rounded-sm">
+                  <Package className="w-5 h-5 text-[#8B6730] mt-0.5 flex-shrink-0" />
                   <div>
-                    <p className="text-xs text-espresso/50 uppercase tracking-wide">Material</p>
-                    <p className="text-espresso font-medium">{product.material}</p>
+                    <p className="text-xs font-semibold text-stone-600 uppercase tracking-wide">Material</p>
+                    <p className="text-[#14110E] font-medium text-sm sm:text-base mt-0.5">{product.material}</p>
                   </div>
                 </div>
               )}
               {product.sizes?.length > 0 && (
-                <div className="flex items-start gap-3 p-3 bg-cream-secondary rounded-sm">
-                  <Ruler className="w-5 h-5 text-champagne mt-0.5" />
+                <div className="flex items-start gap-3 p-4 bg-[#EFEAE2] border border-stone-300 rounded-sm">
+                  <Ruler className="w-5 h-5 text-[#8B6730] mt-0.5 flex-shrink-0" />
                   <div>
-                    <p className="text-xs text-espresso/50 uppercase tracking-wide">Available Sizes</p>
-                    <div className="flex flex-wrap gap-2 mt-1">
+                    <p className="text-xs font-semibold text-stone-600 uppercase tracking-wide">Available Sizes</p>
+                    <div className="flex flex-wrap gap-2 mt-2">
                       {product.sizes.map(s => (
-                        <span key={s} className="text-xs bg-white border border-cream-secondary px-2 py-1 rounded-sm">{s}</span>
+                        <span
+                          key={s}
+                          className="text-xs font-medium bg-white text-[#14110E] border border-stone-300 px-2.5 py-1 rounded-sm tabular-slashed"
+                        >
+                          {s}
+                        </span>
                       ))}
                     </div>
                   </div>
                 </div>
               )}
               {product.colors?.length > 0 && (
-                <div className="flex items-start gap-3 p-3 bg-cream-secondary rounded-sm">
-                  <Palette className="w-5 h-5 text-champagne mt-0.5" />
+                <div className="flex items-start gap-3 p-4 bg-[#EFEAE2] border border-stone-300 rounded-sm">
+                  <Palette className="w-5 h-5 text-[#8B6730] mt-0.5 flex-shrink-0" />
                   <div>
-                    <p className="text-xs text-espresso/50 uppercase tracking-wide">Available Colors</p>
-                    <div className="flex flex-wrap gap-2 mt-1">
+                    <p className="text-xs font-semibold text-stone-600 uppercase tracking-wide">Available Colors &amp; Finishes</p>
+                    <div className="flex flex-wrap gap-2 mt-2">
                       {product.colors.map(c => (
-                        <span key={c} className="text-xs bg-white border border-cream-secondary px-2 py-1 rounded-sm">{c}</span>
+                        <span
+                          key={c}
+                          className="text-xs font-medium bg-white text-[#14110E] border border-stone-300 px-2.5 py-1 rounded-sm"
+                        >
+                          {c}
+                        </span>
                       ))}
                     </div>
                   </div>
                 </div>
               )}
               {product.customization_available && (
-                <div className="flex items-center gap-3 p-3 bg-champagne/10 border border-champagne/30 rounded-sm">
-                  <Wrench className="w-5 h-5 text-champagne" />
-                  <p className="text-espresso text-sm font-medium">Custom sizing &amp; designs available on request</p>
+                <div className="flex items-center gap-3 p-4 bg-[#C59B5F]/15 border border-[#C59B5F]/50 rounded-sm">
+                  <Wrench className="w-5 h-5 text-[#8B6730] flex-shrink-0" />
+                  <p className="text-[#14110E] text-sm font-medium">
+                    Custom sizing, polish &amp; fabric options available on request
+                  </p>
                 </div>
               )}
             </div>
@@ -104,11 +135,15 @@ export default async function ProductPage({ params }: PageProps) {
             <div className="flex flex-col sm:flex-row gap-3">
               <WhatsAppButton
                 whatsapp={settings.whatsapp}
-                productName={product.name}
-                className="flex-1 justify-center py-3"
+                productName={displayTitle}
+                className="flex-1 justify-center py-3 whitespace-nowrap"
               />
-              <a href={`tel:${settings.phone}`} className="btn-secondary flex-1 justify-center py-3">
-                <Phone className="w-4 h-4" /> Call Us
+              <a
+                href={`tel:${settings.phone}`}
+                className="btn-secondary flex-1 justify-center py-3 tabular-slashed whitespace-nowrap"
+              >
+                <Phone className="w-4 h-4 flex-shrink-0" />
+                <span>Call {settings.phone}</span>
               </a>
             </div>
           </div>

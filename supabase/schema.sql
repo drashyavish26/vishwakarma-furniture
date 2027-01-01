@@ -115,7 +115,7 @@ ON CONFLICT (slug) DO NOTHING;
 -- ============================================================
 CREATE TABLE IF NOT EXISTS products (
   id                      UUID        PRIMARY KEY DEFAULT uuid_generate_v4(),
-  name                    TEXT        NOT NULL,
+  name                    TEXT,
   slug                    TEXT        UNIQUE NOT NULL,
   description             TEXT,
   category_id             UUID        REFERENCES categories(id) ON DELETE SET NULL,

@@ -26,6 +26,45 @@ export async function getCategories(): Promise<Category[]> {
   }
 }
 
+export async function getCategoriesWithCoverFallback(): Promise<Category[]> {
+  const categories = await getCategories()
+  const missingIds = categories.filter(c => !c.image_url).map(c => c.id)
+  if (missingIds.length === 0) return categories
+
+  try {
+    const supabase = await createClient()
+    const { data: products } = await supabase
+      .from('products')
+      .select('category_id, product_images(image_url, is_primary, display_order)')
+      .in('category_id', missingIds)
+      .eq('is_available', true)
+      .order('display_order', { ascending: true })
+
+    if (!products || products.length === 0) return categories
+
+    const coverByCategory = new Map<string, string>()
+    for (const p of products) {
+      if (!p.category_id || coverByCategory.has(p.category_id)) continue
+      const imgs = (p.product_images as { image_url: string; is_primary: boolean; display_order: number }[] | null) || []
+      if (imgs.length === 0) continue
+      const sorted = [...imgs].sort((a, b) => {
+        if (a.is_primary) return -1
+        if (b.is_primary) return 1
+        return a.display_order - b.display_order
+      })
+      if (sorted[0]?.image_url) {
+        coverByCategory.set(p.category_id, sorted[0].image_url)
+      }
+    }
+
+    return categories.map(cat =>
+      cat.image_url ? cat : { ...cat, image_url: coverByCategory.get(cat.id) || null }
+    )
+  } catch {
+    return categories
+  }
+}
+
 export async function getCategoryBySlug(slug: string): Promise<Category | null> {
   try {
     const supabase = await createClient()

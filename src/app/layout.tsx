@@ -12,8 +12,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
-      <body className="font-sans bg-cream text-espresso antialiased">
+    <html lang="en" className="overflow-x-clip">
+      <body className="font-sans bg-[#F7F4EF] text-[#14110E] antialiased overflow-x-clip min-h-screen">
         {children}
       </body>
     </html>

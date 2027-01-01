@@ -25,7 +25,7 @@ export interface ProductImage {
 
 export interface Product {
   id: string
-  name: string
+  name: string | null
   slug: string
   description: string | null
   category_id: string | null

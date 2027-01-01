@@ -65,18 +65,19 @@ export default async function AdminOverviewPage() {
             const imgs = product.product_images as ImgRow[] | null
             const thumb = imgs?.find(i => i.is_primary) || imgs?.[0]
             const cat = (product.category as unknown as { name: string } | null)
+            const displayName = product.name?.trim() || `Untitled (${cat?.name || 'Catalog Photo'})`
             return (
               <div key={product.id} className="flex items-center gap-4 p-4 hover:bg-cream/50 transition-colors">
                 <div className="w-12 h-12 bg-cream-secondary rounded-sm overflow-hidden flex-shrink-0">
                   {thumb ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={thumb.image_url} alt={product.name} className="w-full h-full object-cover" />
+                    <img src={thumb.image_url} alt={displayName} className="w-full h-full object-cover" />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center text-teak/30 text-xs">No img</div>
                   )}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="font-medium text-espresso truncate">{product.name}</p>
+                  <p className="font-medium text-espresso truncate">{displayName}</p>
                   <p className="text-xs text-espresso/50">{cat?.name || 'No category'}</p>
                 </div>
                 <div className="text-right flex-shrink-0">

@@ -53,12 +53,14 @@ export default function AdminCategoriesPage() {
       image_url: editing.image_url || null,
       display_order: editing.display_order || 0,
     }
-    if (editing.id) {
-      await supabase.from('categories').update(payload).eq('id', editing.id)
-    } else {
-      await supabase.from('categories').insert(payload)
-    }
+    const { error } = editing.id
+      ? await supabase.from('categories').update(payload).eq('id', editing.id)
+      : await supabase.from('categories').insert(payload)
     setSaving(false)
+    if (error) {
+      show(error.message, 'error')
+      return
+    }
     setEditing(null)
     fetchCategories()
     show(editing.id ? 'Category updated!' : 'Category created!')
@@ -78,9 +80,13 @@ export default function AdminCategoriesPage() {
       setDeleteId(null)
       return
     }
-    await supabase.from('categories').delete().eq('id', deleteId)
+    const { error } = await supabase.from('categories').delete().eq('id', deleteId)
     setDeleting(false)
     setDeleteId(null)
+    if (error) {
+      show(error.message, 'error')
+      return
+    }
     fetchCategories()
     show('Category deleted')
   }

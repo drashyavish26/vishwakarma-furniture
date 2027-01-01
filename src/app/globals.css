@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -10,41 +10,63 @@
 }
 
 @layer base {
+  html,
   body {
-    @apply bg-cream text-espresso;
+    @apply bg-[#F7F4EF] text-[#14110E] overflow-x-clip;
   }
+
   h1, h2, h3, h4, h5, h6 {
     @apply font-serif;
+  }
+
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    @apply outline-2 outline-offset-2 outline-[#C59B5F];
   }
 }
 
 @layer components {
   .btn-primary {
-    @apply bg-champagne text-espresso font-semibold px-6 py-3 rounded-sm hover:bg-champagne-dark transition-colors duration-200 inline-flex items-center gap-2;
+    @apply inline-flex items-center justify-center gap-2 whitespace-nowrap bg-[#C59B5F] text-[#14110E] font-semibold text-sm px-5 py-2.5 rounded-sm border border-[#A8824A] hover:bg-[#A8824A] hover:text-[#14110E] shadow-md shadow-[#14110E]/15 transition-all duration-300 ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C59B5F];
   }
+
   .btn-secondary {
-    @apply border-2 border-espresso text-espresso font-semibold px-6 py-3 rounded-sm hover:bg-espresso hover:text-cream transition-colors duration-200 inline-flex items-center gap-2;
+    @apply inline-flex items-center justify-center gap-2 whitespace-nowrap border border-[#14110E] text-[#14110E] font-semibold text-sm px-5 py-2.5 rounded-sm bg-transparent hover:bg-[#14110E] hover:text-[#F7F4EF] shadow-sm shadow-[#14110E]/10 transition-all duration-300 ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C59B5F];
   }
+
   .btn-whatsapp {
-    @apply bg-green-500 text-white font-semibold px-5 py-2.5 rounded-sm hover:bg-green-600 transition-colors duration-200 inline-flex items-center gap-2 text-sm;
+    @apply inline-flex items-center justify-center gap-2 whitespace-nowrap bg-[#1E6B43] text-[#F7F4EF] font-semibold text-sm px-4 py-2.5 rounded-sm border border-[#175535] hover:bg-[#175535] shadow-md shadow-[#14110E]/15 transition-all duration-300 ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C59B5F];
   }
+
   .section-container {
     @apply max-w-7xl mx-auto px-4 sm:px-6 lg:px-8;
   }
+
   .section-padding {
     @apply py-16 md:py-24;
   }
+
   .card-hover {
-    @apply transition-all duration-300 hover:shadow-xl hover:-translate-y-1;
+    @apply transition-all duration-300 ease-out hover:shadow-xl hover:shadow-[#14110E]/15;
   }
+
   .skeleton {
-    @apply animate-pulse bg-cream-secondary rounded;
+    @apply bg-stone-200/80 rounded-sm;
   }
+
   .admin-input {
-    @apply w-full border border-cream-secondary rounded-sm px-3 py-2 text-espresso bg-white focus:outline-none focus:ring-2 focus:ring-champagne focus:border-transparent transition-all;
+    @apply w-full border border-stone-300 rounded-sm px-3.5 py-2.5 text-sm text-[#14110E] bg-white placeholder:text-stone-500 focus:outline-none focus:ring-2 focus:ring-[#C59B5F] focus:border-[#A8824A] transition-all duration-300 ease-out;
   }
+
   .admin-label {
-    @apply block text-sm font-medium text-espresso mb-1;
+    @apply block text-sm font-medium text-[#14110E] mb-1.5;
+  }
+
+  .hanging-quote {
+    hanging-punctuation: first allow-end;
   }
 }
 
@@ -52,9 +74,25 @@
   .text-balance {
     text-wrap: balance;
   }
+
+  .tabular-slashed {
+    font-variant-numeric: tabular-nums slashed-zero;
+  }
 }
 
-html { scroll-behavior: smooth; }
-::-webkit-scrollbar { width: 6px; }
-::-webkit-scrollbar-track { background: #F0EAE1; }
-::-webkit-scrollbar-thumb { background: #8B5A2B; border-radius: 3px; }
+html {
+  scroll-behavior: smooth;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #EFEAE2;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #A8824A;
+  border-radius: 3px;
+}
