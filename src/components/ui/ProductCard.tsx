@@ -77,7 +77,7 @@ export function ProductCard({ product, whatsapp = '919876543210', onOpenLightbox
       role={primaryImage && onOpenLightbox ? 'button' : undefined}
       tabIndex={primaryImage && onOpenLightbox ? 0 : undefined}
       aria-label={primaryImage && onOpenLightbox ? `View ${altText} in full screen` : undefined}
-      className={`group relative aspect-[4/5] w-full overflow-hidden card-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C59B5F] ${
+      className={`group relative aspect-[4/3] sm:aspect-[4/5] w-full overflow-hidden card-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C59B5F] ${
         dark
           ? 'rounded-sm bg-[#14110E] border border-[#241F1A] shadow-lg shadow-black/40'
           : 'rounded-sm bg-[#EFEAE2] border border-stone-300 shadow-md shadow-[#14110E]/10'
@@ -91,7 +91,7 @@ export function ProductCard({ product, whatsapp = '919876543210', onOpenLightbox
           loading="lazy"
           decoding="async"
           className="object-cover w-full h-full group-hover:scale-[1.03] transition-transform duration-300 ease-out"
-          sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+          sizes="(max-width: 639px) 100vw, (max-width: 767px) 50vw, (max-width: 1023px) 33vw, 25vw"
         />
       ) : (
         <div className="w-full h-full flex items-center justify-center bg-[#EFEAE2]">

@@ -304,8 +304,8 @@ export function ProductCatalogueGrid({
           </div>
         ) : (
           <div
-            className={`grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 ${
-              dark ? 'gap-1.5 md:gap-2' : 'gap-3 sm:gap-4'
+            className={`grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 ${
+              dark ? 'gap-4 sm:gap-2' : 'gap-4 sm:gap-4'
             }`}
           >
             {filteredProducts.map(product => {
